@@ -1,0 +1,36 @@
+name: Eksport HTML
+# Jednorazowo buduje stronę z prognozami i zapisuje ją na gałęzi "eksport-html" (bez publikowania strony i bez powiadomień).
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  eksport:
+    runs-on: ubuntu-latest
+    env:
+      TZ: Europe/Warsaw
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pywebpush
+      - uses: actions/cache/restore@v4
+        with:
+          path: |
+            cache_api.json
+            historia.json
+          key: cache-api-${{ github.run_id }}
+          restore-keys: cache-api-
+      - name: Generuj HTML
+        env:
+          ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}
+          APIFOOTBALL_KEY: ${{ secrets.APIFOOTBALL_KEY }}
+        run: |
+          mkdir -p strona
+          python prognozy_pilka.py --dni 3 --max-proc 85 --nie-otwieraj --kursy-co 48 --backtest 200 --html strona/index.html
+      - name: Zapisz na gałęzi eksport-html
+        run: |
+          mkdir /tmp/out && cp strona/index.html strona/rozliczenie.html /tmp/out/ 2>/dev/null || true
+          git config user.name "github-actions" && git config user.email "actions@github.com"
+          git checkout --orphan eksport-html && git rm -rfq . && cp /tmp/out/* . && git add -A
+          git commit -qm "Eksport HTML $(date '+%d.%m.%Y %H:%M')" && git push -f origin eksport-html
