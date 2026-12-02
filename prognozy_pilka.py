@@ -44,31 +44,38 @@ def print(*args, **kw):       # zapisuje komunikaty, żeby pokazać problemy na 
     import builtins
     LOG.append(" ".join(str(x) for x in args))
     builtins.print(*args, **kw)
-DOMYSLNE_LIGI = "E0,E1,SP1,I1,D1,F1,N1,P1,B1,T1,SC0,POL,ARG,BRA,LM,LE,LK"
+DOMYSLNE_LIGI = "E0,E1,SP1,I1,D1,F1,N1,P1,B1,T1,SC0,POL,ARG,BRA,LM,LE,LK,FAC,EFL,CIT,DFB,CDR,CDF"
 NOWE_LIGI = {"ARG": "Argentina", "BRA": "Brazil", "POL": "Poland", "AUT": "Austria", "DNK": "Denmark",
              "SWZ": "Switzerland", "NOR": "Norway", "SWE": "Sweden", "ROU": "Romania"}           # pliki /new/ (bez kartek i rożnych)
-PUCHARY = {"LM": "champions-league", "LE": "europa-league", "LK": "conference-league"}
+PUCHARY = {"LM": "champions-league", "LE": "europa-league", "LK": "conference-league",
+           # krajowe puchary: terminarz z ESPN (fixturedownload ich nie ma)
+           "FAC": None, "EFL": None, "CIT": None, "DFB": None, "CDR": None, "CDF": None}
+PUCHARY_KRAJOWE = {"FAC", "EFL", "CIT", "DFB", "CDR", "CDF"}
 # zapasowy terminarz lig z fixturedownload.com (cały sezon rozpisany z góry)
 TERMINARZ_FD = {"E0": "epl", "E1": "championship", "SP1": "la-liga", "I1": "serie-a", "D1": "bundesliga",
                 "F1": "ligue-1", "N1": "eredivisie", "P1": "primeira-liga", "T1": "super-lig",
                 "SC0": "scottish-premiership"}
-LIGI_DLA_PUCHAROW = ["E0", "E1", "SP1", "I1", "D1", "F1", "N1", "P1", "B1", "T1", "SC0", "G1", "POL",
+LIGI_DLA_PUCHAROW = ["E0", "E1", "E2", "E3", "SP1", "SP2", "I1", "I2", "D1", "D2", "F1", "F2", "N1", "P1", "B1", "T1",
+                     "SC0", "G1", "POL",
                      "AUT", "DNK", "SWZ", "NOR", "SWE", "ROU"]
 # przybliżona siła lig (do meczów pucharowych między ligami)
 SILA = {"E0": 1.0, "SP1": 0.93, "I1": 0.92, "D1": 0.92, "F1": 0.88, "P1": 0.80, "N1": 0.80,
         "E1": 0.74, "B1": 0.76, "T1": 0.76, "SC0": 0.68, "G1": 0.70, "ARG": 0.72, "BRA": 0.76, "POL": 0.66,
-        "AUT": 0.70, "DNK": 0.68, "SWZ": 0.68, "NOR": 0.64, "SWE": 0.62, "ROU": 0.60}
+        "AUT": 0.70, "DNK": 0.68, "SWZ": 0.68, "NOR": 0.64, "SWE": 0.62, "ROU": 0.60,
+        "E2": 0.64, "E3": 0.56, "SP2": 0.68, "I2": 0.66, "D2": 0.72, "F2": 0.64}
 SILA_POTEGA = 2.0
 # Ustawienia modelu (nadpisywane parametrami). "stary" model = bez ulepszeń, do porównania w backteście.
 MODEL = {"polowa": 120, "rho": -0.08, "waga_modelu": 0.5, "sedzia": True, "kalibracja": True}
 MODEL_STARY = {"polowa": None, "rho": 0.0, "waga_modelu": 1.0, "sedzia": False, "kalibracja": False}
 KALIBRACJA = {}   # kategoria rynku -> [(średnia prognoza, faktycznie weszło), ...]   # jak mocno różnica siły lig wpływa na gole w pucharach
-NAZWY = {"E0": "Premier League", "E1": "Championship", "SP1": "LaLiga", "I1": "Serie A",
+NAZWY = {"E0": "Premier League", "E1": "Championship", "E2": "League One", "E3": "League Two",
+         "SP2": "LaLiga 2", "I2": "Serie B", "D2": "2. Bundesliga", "F2": "Ligue 2", "SP1": "LaLiga", "I1": "Serie A",
          "D1": "Bundesliga", "F1": "Ligue 1", "N1": "Eredivisie", "P1": "Portugalia",
          "T1": "Turcja", "B1": "Belgia", "SC0": "Szkocja", "G1": "Grecja",
          "ARG": "Argentyna", "BRA": "Brazylia", "POL": "Ekstraklasa", "AUT": "Austria", "DNK": "Dania", "SWZ": "Szwajcaria",
          "NOR": "Norwegia", "SWE": "Szwecja", "ROU": "Rumunia", "LM": "Liga Mistrzów", "LE": "Liga Europy",
-         "LK": "Liga Konferencji"}
+         "LK": "Liga Konferencji", "FAC": "Puchar Anglii (FA Cup)", "EFL": "Puchar Ligi (Carabao)",
+         "CIT": "Puchar Włoch", "DFB": "Puchar Niemiec", "CDR": "Puchar Hiszpanii", "CDF": "Puchar Francji"}
 
 
 # ---------- pobieranie ----------
@@ -149,6 +156,34 @@ def godzina_uk_na_pl(w):
         except ValueError:
             pass
     return w
+
+
+def terminarz_espn(slug, kod, dni):
+    """Najbliższe mecze z ESPN (krajowe puchary). Jedno zapytanie na dzień."""
+    out = []
+    for i in range(dni + 1):
+        d = date.today() + timedelta(days=i)
+        try:
+            j, _ = pobierz_json(f"{ESPN}/{slug}/scoreboard?dates={d:%Y%m%d}")
+        except Exception as e:
+            print(f"  {NAZWY.get(kod, kod)}: nie pobrano terminarza z ESPN ({e})")
+            break
+        for e in j.get("events", []):
+            st = ((e.get("status") or {}).get("type") or {})
+            if st.get("completed") or st.get("state") not in (None, "pre"):
+                continue
+            c = {x.get("homeAway"): (x.get("team") or {}).get("displayName", "")
+                 for x in (e.get("competitions") or [{}])[0].get("competitors", [])}
+            if not c.get("home") or not c.get("away") or "TBD" in c["home"] + c["away"]:
+                continue
+            try:
+                dt = datetime.strptime(e["date"][:16], "%Y-%m-%dT%H:%M")
+            except (KeyError, ValueError):
+                continue
+            lok = dt.replace(tzinfo=timezone.utc).astimezone().replace(tzinfo=None)
+            out.append({"Div": kod, "Date": lok.strftime("%d/%m/%Y"), "Time": lok.strftime("%H:%M"),
+                        "HomeTeam": c["home"], "AwayTeam": c["away"]})
+    return out
 
 
 def terminarz_pucharu(laduj_tekst, slug, kod):
@@ -704,6 +739,8 @@ ODDS_KLUCZE = {
     "G1": "soccer_greece_super_league", "ARG": "soccer_argentina_primera_division",
     "BRA": "soccer_brazil_campeonato", "POL": "soccer_poland_ekstraklasa", "LM": "soccer_uefa_champs_league",
     "LE": "soccer_uefa_europa_league", "LK": "soccer_uefa_europa_conference_league",
+    "FAC": "soccer_fa_cup", "EFL": "soccer_england_efl_cup", "CIT": "soccer_italy_coppa_italia",
+    "DFB": "soccer_germany_dfb_pokal", "CDR": "soccer_spain_copa_del_rey", "CDF": "soccer_france_coupe_de_france",
 }
 
 
@@ -1259,7 +1296,9 @@ ESPN_LIGI = {"E0": "eng.1", "E1": "eng.2", "SP1": "esp.1", "I1": "ita.1", "D1": 
              "N1": "ned.1", "P1": "por.1", "B1": "bel.1", "T1": "tur.1", "SC0": "sco.1", "G1": "gre.1",
              "POL": "pol.1", "ARG": "arg.1", "BRA": "bra.1", "AUT": "aut.1", "DNK": "den.1", "SWZ": "sui.1",
              "NOR": "nor.1", "SWE": "swe.1", "ROU": "rou.1", "LM": "uefa.champions", "LE": "uefa.europa",
-             "LK": "uefa.europa.conf"}
+             "LK": "uefa.europa.conf", "FAC": "eng.fa", "EFL": "eng.league_cup", "CIT": "ita.coppa_italia",
+             "DFB": "ger.dfb_pokal", "CDR": "esp.copa_del_rey", "CDF": "fra.coupe_de_france",
+             "E2": "eng.3", "E3": "eng.4", "SP2": "esp.2", "I2": "ita.2", "D2": "ger.2", "F2": "fra.2"}
 ESPN = "https://site.api.espn.com/apis/site/v2/sports/soccer"
 
 
@@ -2160,6 +2199,13 @@ th{text-transform:none;font-size:12px;letter-spacing:0}
 .panel-ukryty{display:none!important}
 .labwrap{padding:10px 14px 14px;border-top:1px solid var(--lin)}.mecz.zw .labwrap{display:none}
 .labbtn{width:100%;padding:10px;border-radius:10px;border:1px dashed var(--lin);background:var(--bg);color:var(--txt);font:600 17px var(--cond);cursor:pointer}
+.tz{overflow-x:auto;border:1px solid var(--lin);border-radius:10px}
+.tz table{border-collapse:collapse;font-size:13px;width:max-content;min-width:100%}
+.tz th,.tz td{padding:6px 8px;text-align:center;white-space:nowrap;border-bottom:1px solid var(--lin)}
+.tz th{font-weight:600;color:var(--mut);font-size:12px}.tz th small{display:block;font-weight:400;max-width:90px;overflow:hidden;text-overflow:ellipsis}
+.tz td:first-child,.tz th:first-child{position:sticky;left:0;background:var(--card);text-align:left;z-index:1;max-width:130px;overflow:hidden;text-overflow:ellipsis}
+.tz td{font-weight:600}.tz td small{display:block;font-size:10px;font-weight:400;color:var(--mut)}
+.tz td.t{background:rgba(47,168,107,.28)}.tz td.n{color:var(--mut);font-weight:400}
 .lab{margin-top:12px}.lab .seg{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
 .lab .seg button{flex:0 0 auto;font:600 15px var(--cond);padding:5px 12px;border-radius:999px;border:1px solid var(--lin);background:var(--bg);color:var(--txt);cursor:pointer}
 .lab .seg button.on{background:var(--amber);color:var(--amber-t);border-color:var(--amber)}
@@ -2400,7 +2446,9 @@ html+=`<div class="mecz${zw?" zw":""}" data-mk="${mk}"><div class="top"><span cl
 <div class="wrap"><table><tr><th></th><th>Typ</th><th>Prawd.</th><th>Uczciwy kurs</th><th>Kurs rynku</th><th>Forma ${m.h}</th><th>Forma ${m.g}</th><th>H2H</th></tr>
 ${t.map(x=>`<tr>${wiersz(x)}</tr>`).join("")}
 </table></div>${m.lab?`<div class="labwrap"><button class="labbtn" data-labopen="${mk}">&#x1F527; Sprawdź własną linię</button>
-<div class="lab${LABOTW.has(mk)?"":" panel-ukryty"}" data-lab="${mk}">${LABOTW.has(mk)?labHTML(m):""}</div></div>`:""}</div>`}
+<div class="lab${LABOTW.has(mk)?"":" panel-ukryty"}" data-lab="${mk}">${LABOTW.has(mk)?labHTML(m):""}</div>
+${m.lab.zaw?`<button class="labbtn" style="margin-top:8px" data-tabopen="${mk}">&#x1F4CB; Tabela zawodników</button>
+<div class="lab${TABOTW.has(mk)?"":" panel-ukryty"}" data-ztab="${mk}">${TABOTW.has(mk)?tabHTML(m):""}</div>`:""}</div>`:""}</div>`}
 lista.innerHTML=(html?`<div class="zwbar"><button class="kbt sz" id="zwAll">&#9656; Zwiń wszystkie</button><button class="kbt sz" id="rozAll">&#9662; Rozwiń wszystkie</button></div>`:"")+(html||brakTxt())}
 const STAN=__STAN__;
 // zakładki
@@ -2436,7 +2484,26 @@ for(let i=0;i<pk.length-1;i++){const [x1,y1]=pk[i],[x2,y2]=pk[i+1];if(p>=x1&&p<=
 const pois=(k,l)=>{let r=Math.exp(-l);for(let i=1;i<=k;i++)r*=l/i;return r};
 const powyzej=(lin,l)=>{let s=0;for(let k=0;k<=Math.floor(lin);k++)s+=pois(k,l);return 1-s};
 const RYN={gole:["Gole",3,"bramki"],rozne:["Rożne",5,"rozne"],kartki:["Kartki",7,"kartki"],strzaly:["Strzały",9,"strzaly"],celne:["Celne",11,"strzaly"]};
-const LABOTW=new Set(),LABST={};
+const LABOTW=new Set(),LABST={},TABOTW=new Set(),TABST={};
+// ---- tabela zawodników: wiersze = zawodnicy, kolumny = ostatnie mecze drużyny
+const dkey=t=>{const[d,mo,y]=t.split(".");return +(y+mo+d)};
+function tabHTML(m){const k=m.h+"|"+m.g+"|"+m.data,Z=m.lab.zaw;
+const S=TABST[k]||(TABST[k]={st:Z.H?"H":"A",zs:"sh",lin:.5});const gr=Z[S.st]||[];
+const dost=Object.entries(ZST).filter(([,[,ix]])=>gr.some(([,rows])=>rows.filter(r=>r[ix]!=null).length>=2));
+if(!dost.some(([x])=>x===S.zs))S.zs="sh";const i=ZST[S.zs][1];
+const mecze={};gr.forEach(([,rows])=>rows.forEach(r=>{if(!mecze[r[0]])mecze[r[0]]=[r[1],r[2]]}));
+const daty=Object.keys(mecze).sort((a,b)=>dkey(b)-dkey(a));
+const wier=gr.map(([imie,rows])=>{const po={};rows.forEach(r=>po[r[0]]=r);const v=rows.map(r=>r[i]).filter(x=>x!=null);
+return{imie,po,v,sr:v.length?sr(v):-1,nad:v.filter(x=>x>S.lin).length}}).sort((a,b)=>b.sr-a.sr);
+const kom=(w,d)=>{const r=w.po[d];if(!r)return`<td class="n" title="nie grał">&ndash;</td>`;const x=r[i];
+if(x==null)return`<td class="n" title="brak danych">?<small>${r[10]}'</small></td>`;
+return`<td class="${x>S.lin?"t":""}" title="${d} ${r[2]?"u siebie":"wyjazd"} z ${r[1]} · ${r[10]} min">${x}<small>${r[10]}'</small></td>`};
+return`<div class="seg">${["H","A"].filter(t=>Z[t]).map(t=>`<button class="${S.st===t?"on":""}" data-tset="st" data-v="${t}">${t==="H"?m.h:m.g}</button>`).join("")}</div>
+<div class="seg male">${dost.map(([x,[n]])=>`<button class="${x===S.zs?"on":""}" data-tset="zs" data-v="${x}">${n}</button>`).join("")}</div>
+<div class="linia"><button data-tset="minus" aria-label="Zmniejsz linię">&minus;</button><span>${S.lin.toFixed(1)}</span><button data-tset="plus" aria-label="Zwiększ linię">+</button></div>
+<p class="m" style="text-align:center;margin:0 0 8px">Zielone = powyżej ${S.lin.toFixed(1)} &middot; małe liczby to minuty &middot; &ndash; nie grał</p>
+<div class="tz"><table><thead><tr><th>Zawodnik</th><th>Śr.</th><th>Powyżej</th>${daty.map(d=>`<th>${d.slice(0,5)}<small>${mecze[d][1]?"dom":"wyj."} &middot; ${mecze[d][0]}</small></th>`).join("")}</tr></thead>
+<tbody>${wier.map(w=>`<tr><td>${w.imie}</td><td><b>${w.sr<0?"&ndash;":w.sr.toFixed(2)}</b></td><td>${w.v.length?`${w.nad}/${w.v.length}`:"&ndash;"}</td>${daty.map(d=>kom(w,d)).join("")}</tr>`).join("")}</tbody></table></div>`}
 const mByKey=k=>D.find(m=>m.h+"|"+m.g+"|"+m.data===k);
 const sr=a=>a.length?a.reduce((s,x)=>s+x,0)/a.length:null;
 // oczekiwane wartości: z modelu albo (gdy go brak) z historii znanej drużyny
@@ -2509,6 +2576,11 @@ ${LL.est?`<p class="m" style="text-align:center;margin:4px 0 0">&#x2139;&#xFE0F;
 <div class="hist">${pasek(m.h,"ost. "+m.lab.hh.length,m.lab.hh,true,0)}${pasek(m.g,"ost. "+m.lab.ha.length,m.lab.ha,true,1)}${pasek("H2H","5 sezonów",m.lab.h2h,true,2)}</div>
 <div class="barinfo m">${barInfo(m,S)}</div>`}
 lista.addEventListener("click",e=>{
+const to=e.target.closest("[data-tabopen]");if(to){const k=to.dataset.tabopen,box=to.parentElement.querySelector("[data-ztab]");
+if(TABOTW.has(k)){TABOTW.delete(k);box.classList.add("panel-ukryty")}else{TABOTW.add(k);box.innerHTML=tabHTML(mByKey(k));box.classList.remove("panel-ukryty")}return}
+const tb=e.target.closest("[data-tset]");if(tb){const box=tb.closest("[data-ztab]"),m=mByKey(box.dataset.ztab),S=TABST[box.dataset.ztab];
+if(tb.dataset.tset==="st")S.st=tb.dataset.v;else if(tb.dataset.tset==="zs"){S.zs=tb.dataset.v;S.lin=.5}else if(tb.dataset.tset==="minus")S.lin=Math.max(.5,S.lin-1);else S.lin+=1;
+box.innerHTML=tabHTML(m);return}
 const o=e.target.closest("[data-labopen]");if(o){const k=o.dataset.labopen,box=o.parentElement.querySelector(".lab");
 if(LABOTW.has(k)){LABOTW.delete(k);box.classList.add("panel-ukryty")}else{LABOTW.add(k);box.innerHTML=labHTML(mByKey(k));box.classList.remove("panel-ukryty")}return}
 const b=e.target.closest("[data-lset]");if(b&&b.dataset.lset!=="kurs"){const box=b.closest("[data-lab]"),m=mByKey(box.dataset.lab),S=labStan(m);
@@ -2909,8 +2981,14 @@ def uruchom(a, otworz=True):
         if dodane:
             print(f"  Zapasowy terminarz: +{dodane} meczów")
         for kod in puchary:
-            slug = f"{PUCHARY[kod]}-{rok}"
             try:
+                if kod in PUCHARY_KRAJOWE:
+                    if not a.dane:
+                        t_ = terminarz_espn(ESPN_LIGI[kod], kod, a.dni)
+                        print(f"  {NAZWY[kod]}: {len(t_)} meczów w terminarzu (ESPN)")
+                        terminarz += t_
+                    continue
+                slug = f"{PUCHARY[kod]}-{rok}"
                 terminarz += terminarz_pucharu(laduj_tekst, slug, kod)
             except Exception as e:
                 print(f"  {NAZWY[kod]}: nie pobrano terminarza ({e})")
