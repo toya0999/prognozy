@@ -994,7 +994,8 @@ def typy_z_wystepow(h, g, dane):
                 ("faule 2+", "fc", 2, 1.0, 0.60, 4),
                 ("faulowany 1+", "fs", 1, 1.0, 0.80, 5),
                 ("faulowany 2+", "fs", 2, 1.0, 0.60, 4),
-                ("odbiory 2+", "tk", 2, 1.0, 0.65, 4),
+                ("odbiory 1+", "tk", 1, 1.0, 0.80, 5),
+                ("odbiory 2+", "tk", 2, 1.0, 0.62, 4),
             ]
             for nazwa, pole, prog, f_adj, p_min, seria_min in rynki:
                 if any(w.get(pole) is None for w in wyst):
@@ -1342,7 +1343,8 @@ def espn_id_rozegranego(cache, e):
 def rozlicz_zawodnika(cache, e, ev_id, spec):
     """True/False = typ na zawodnika wszedł/nie wszedł; 'zwrot' = nie zagrał; None = brak danych."""
     _, imie, pole, prog, strona = spec
-    m = espn_gracze(cache, ESPN_LIGI[e["kod"]], ev_id)
+    liga = ESPN_LIGI[e["kod"]]
+    m = espn_gracze(cache, liga, ev_id)
     if not m or len(m) < 2:
         return None
     tid = ((m.get("_info") or {}).get("strony") or {}).get(strona)
@@ -1351,6 +1353,10 @@ def rozlicz_zawodnika(cache, e, ev_id, spec):
     for d_ in kandydaci:
         w = (d_.get("gracze") or {}).get(imie)
         if w is not None:
+            if pole == "tk":
+                tid_ = next((k for k, v in m.items() if v is d_), None)
+                o = espn_odbiory(cache, liga, ev_id, tid_, w.get("aid"))
+                return None if o is None else o["tk"] >= prog
             if w.get(pole) is None:
                 return None
             return w[pole] >= prog
@@ -1380,13 +1386,53 @@ def wynik_espn(cache, e):
 
 
 # ---------- ZAWODNICY Z ESPN (bez klucza, bez limitu dziennego) ----------
-ESPN_ZAW = {"licznik": 0, "limit": 1500}
+ESPN_ZAW = {"licznik": 0, "limit": 1500, "odb": 0, "odb_limit": 1200, "stop": False}
+ESPN_CORE = "https://sports.core.api.espn.com/v2/sports/soccer/leagues"
+POZ_BEZ_ODBIOROW = {"G", "GK", "F", "CF", "ST", "LF", "RF", "SUB"}
 
 
-def _espn(url):
+def _espn(url, pauza=(0.15, 0.35)):
+    """Spokojne pobieranie z ESPN: krótka losowa pauza, a przy oznakach blokady koniec na to odświeżenie."""
+    import random
+    import time
+    import urllib.error
+    if ESPN_ZAW["stop"]:
+        raise RuntimeError("ESPN wstrzymany na to odświeżenie")
+    time.sleep(random.uniform(*pauza))
     ESPN_ZAW["licznik"] += 1
-    j, _ = pobierz_json(url)
+    try:
+        j, _ = pobierz_json(url)
+    except urllib.error.HTTPError as e:
+        if e.code in (403, 429, 503):
+            ESPN_ZAW["stop"] = True
+            print(f"  [zawodnicy] ESPN odpowiada {e.code} - przerywam pobieranie do następnego odświeżenia")
+        raise
     return j
+
+
+def espn_odbiory(cache, liga, ev_id, tid, aid):
+    """Odbiory, przechwyty i dokładne minuty zawodnika z jednego meczu (pobierane raz i zapamiętywane)."""
+    k = f"espn|tk|{ev_id}|{aid}"
+    d = cache.get(k)
+    if d is not None or not aid or not tid:
+        return d
+    if ESPN_ZAW["odb"] >= ESPN_ZAW["odb_limit"] or ESPN_ZAW["stop"]:
+        return None
+    ESPN_ZAW["odb"] += 1
+    try:
+        j = _espn(f"{ESPN_CORE}/{liga}/events/{ev_id}/competitions/{ev_id}/competitors/{tid}/roster/{aid}/statistics/0",
+                  pauza=(0.3, 0.7))
+    except Exception:
+        return None
+    st = {}
+    for c in (j.get("splits") or {}).get("categories", []):
+        for x in c.get("stats", []):
+            st[x.get("name")] = x.get("value") or 0
+    if "totalTackles" not in st:
+        return None
+    d = {"tk": int(st.get("totalTackles", 0)), "it": int(st.get("interceptions", 0)), "min": int(st.get("minutes", 0))}
+    cache.set(k, d)
+    return d
 
 
 def espn_ids_meczu(cache, kod, data, h, g):
@@ -1443,7 +1489,7 @@ def espn_ostatnie(cache, ligi, tid, n=6):
 
 def espn_gracze(cache, liga, ev_id):
     """{id drużyny: {"gole": n, "gracze": {nazwisko: występ}}} z jednego meczu."""
-    k = f"espn|pl2|{ev_id}"
+    k = f"espn|pl3|{ev_id}"
     d = cache.get(k)
     if d is not None:
         return d
@@ -1480,7 +1526,9 @@ def espn_gracze(cache, liga, ev_id):
                 "min": mins, "gol": int(st.get("totalGoals", 0)), "as": int(st.get("goalAssists", 0)),
                 "sot": int(st.get("shotsOnTarget", 0)), "sh": int(st.get("totalShots", 0)),
                 "kar": int(st.get("yellowCards", 0)) + int(st.get("redCards", 0)),
-                "fc": int(st.get("foulsCommitted", 0)), "fs": int(st.get("foulsSuffered", 0))}
+                "fc": int(st.get("foulsCommitted", 0)), "fs": int(st.get("foulsSuffered", 0)),
+                "aid": str((p.get("athlete") or {}).get("id") or ""),
+                "poz": ((p.get("position") or {}).get("abbreviation") or "").upper()}
         if gracze:
             d[tid] = {"gole": gole.get(tid), "gracze": gracze}
     if len(d) > 1:
@@ -1511,10 +1559,27 @@ def zawodnicy_espn(cache, kod, data, h, g, lam_h, lam_a, ligi_dom=None, ile=6):
             if m[str(tid)].get("gole") is not None:
                 gole_druz.append(m[str(tid)]["gole"])
             for imie, w in m[str(tid)]["gracze"].items():
+                w = dict(w)
+                w["_ev"], w["_sl"] = ev_id, sl
                 gracze.setdefault(imie, []).append(w)
                 wiersze.setdefault(imie, []).append(
                     [f"{dt[8:10]}.{dt[5:7]}.{dt[2:4]}", rywal, dom, w["gol"], w["as"], w["sh"], w["sot"], w["kar"],
-                     w["fc"], w["fs"], w["min"]])
+                     w["fc"], w["fs"], w["min"], None, None])
+        # odbiory: tylko regularnie grający obrońcy i pomocnicy (mniej zapytań, każdy mecz pobierany raz)
+        for imie, wyst in gracze.items():
+            if len(wyst) < 3 or sum(1 for w in wyst[:5] if w["min"] >= 45) < 3:
+                continue
+            poz = [w.get("poz", "") for w in wyst if w.get("poz") and w.get("poz") != "SUB"]
+            if not poz or max(set(poz), key=poz.count) in POZ_BEZ_ODBIOROW:
+                continue
+            for i_, w in enumerate(wyst):
+                o = espn_odbiory(cache, w["_sl"], w["_ev"], tid, w.get("aid"))
+                w["tk"] = o["tk"] if o else None
+                if o:
+                    if o["min"]:
+                        w["min"] = o["min"]
+                    r_ = wiersze[imie][i_]
+                    r_[10], r_[11], r_[12] = w["min"], o["tk"], o["it"]
         regularni = sorted(((imie, r) for imie, r in wiersze.items()
                             if len(r) >= 3 and sum(1 for x in r[:5] if x[10] >= 45) >= 2),
                            key=lambda z: -sum(x[10] for x in z[1]))[:16]
@@ -2382,23 +2447,24 @@ const lh=sr([hOwn,aOpp].filter(v=>v!=null)),la=sr([aOwn,hOpp].filter(v=>v!=null)
 return lh==null||la==null?null:{l:[lh,la],est:true}}
 const dostepne=m=>Object.keys(RYN).filter(r=>lamFor(m,r));
 // ---- własna linia dla zawodnika (wiersz: data, rywal, dom, gole, asysty, strzały, celne, kartki, faule, faulowany, minuty)
-const ZST={sh:["Strzały",5],sot:["Celne",6],gol:["Gole",3],as:["Asysty",4],kar:["Kartki",7],fc:["Faule",8],fs:["Faulowany",9]};
+const ZST={sh:["Strzały",5],sot:["Celne",6],gol:["Gole",3],as:["Asysty",4],kar:["Kartki",7],fc:["Faule",8],fs:["Faulowany",9],tk:["Odbiory",11],it:["Przechwyty",12]};
+const zstDost=(m,S)=>Object.entries(ZST).filter(([k_,[,i]])=>zawGracz(m,S)[1].filter(r=>r[i]!=null).length>=3);
 const zawLista=m=>{const z=(m.lab&&m.lab.zaw)||{};return[...(z.H||[]).map((p,i)=>["H",i,p]),...(z.A||[]).map((p,i)=>["A",i,p])]};
 const zawGracz=(m,S)=>(m.lab.zaw[S.zp[0]]||[])[S.zp[1]];
-const zawLinia=(m,S)=>{S.zlin=Math.floor(sr(zawGracz(m,S)[1].map(r=>r[ZST[S.zs][1]])))+.5};
+const zawLinia=(m,S)=>{if(!zstDost(m,S).some(([k_])=>k_===S.zs))S.zs="sh";S.zlin=Math.floor(sr(zawGracz(m,S)[1].map(r=>r[ZST[S.zs][1]]).filter(x=>x!=null)))+.5};
 function zawStart(m,S){const L=zawLista(m);if(!L.length)return false;if(!S.zp){
 const b=L.slice().sort((x,y)=>sr(y[2][1].map(r=>r[5]))-sr(x[2][1].map(r=>r[5])))[0];S.zp=[b[0],b[1]];S.zs="sh";zawLinia(m,S)}return true}
 const segRyn=(m,S)=>`<div class="seg">${Object.entries(RYN).filter(([r])=>lamFor(m,r)).map(([r,[n]])=>`<button class="${r===S.rk?"on":""}" data-lset="rk" data-v="${r}">${n}</button>`).join("")}${zawLista(m).length?`<button class="${S.rk==="zaw"?"on":""}" data-lset="rk" data-v="zaw">&#x1F464; Zawodnik</button>`:""}</div>`;
-function zawBarInfo(m,S,j){const g=zawGracz(m,S);if(j==null)return"Najedź albo dotknij słupka, żeby zobaczyć mecz.";const r=g[1][j],x=r[ZST[S.zs][1]];
+function zawBarInfo(m,S,j){const g=zawGracz(m,S);if(j==null)return"Najedź albo dotknij słupka, żeby zobaczyć mecz.";const r=g[1].filter(r=>r[ZST[S.zs][1]]!=null)[j];if(!r)return"";const x=r[ZST[S.zs][1]];
 return`<b>${r[0]}</b> &middot; ${r[2]?"u siebie":"na wyjeździe"} z ${r[1]} &middot; ok. ${r[10]} min<br>${ZST[S.zs][0]}: <b>${x}</b> (${x>S.zlin?"powyżej":"poniżej"} ${S.zlin.toFixed(1)})`}
-function zawHTML(m,S){const [imie,rows]=zawGracz(m,S),i=ZST[S.zs][1],v=rows.map(r=>r[i]),lam=sr(v),tr=v.filter(x=>x>S.zlin).length;
+function zawHTML(m,S){const [imie,rows0]=zawGracz(m,S),i=ZST[S.zs][1],rows=rows0.filter(r=>r[i]!=null),v=rows.map(r=>r[i]),lam=sr(v),tr=v.filter(x=>x>S.zlin).length;
 let p=.6*powyzej(S.zlin,lam)+.4*tr/v.length;p=Math.min(.98,Math.max(.02,p));const q=1-p,k=parseFloat(String(S.kurs).replace(",",".")),kq=parseFloat(String(S.kursq).replace(",","."));
 const ev=k>1?p*k-1:null,evq=kq>1?q*kq-1:null;
 const vb=e=>e==null?"":`<span class="${e>0?"valb":"m"}">${e>0?`VALUE +${(e*100).toFixed(0)}%`:`bez value (${(e*100).toFixed(0)}%)`}</span>`;
 const opcje=["H","A"].map(st=>(m.lab.zaw[st]||[]).length?`<optgroup label="${st==="H"?m.h:m.g}">${m.lab.zaw[st].map((g,j)=>`<option value="${st}|${j}"${S.zp[0]===st&&S.zp[1]===j?" selected":""}>${g[0]}</option>`).join("")}</optgroup>`:"").join("");
 const mx=Math.max(S.zlin+2,...v),druz=S.zp[0]==="H"?m.h:m.g;
 return`${segRyn(m,S)}<select class="zsel" data-zsel aria-label="Zawodnik">${opcje}</select>
-<div class="seg male">${Object.entries(ZST).map(([k_,[n]])=>`<button class="${k_===S.zs?"on":""}" data-zset="st" data-v="${k_}">${n}</button>`).join("")}</div>
+<div class="seg male">${zstDost(m,S).map(([k_,[n]])=>`<button class="${k_===S.zs?"on":""}" data-zset="st" data-v="${k_}">${n}</button>`).join("")}</div>
 <div class="linia"><button data-zset="minus" aria-label="Zmniejsz linię">&minus;</button><span>${S.zlin.toFixed(1)}</span><button data-zset="plus" aria-label="Zwiększ linię">+</button></div>
 <p class="m" style="text-align:center;margin:0">średnio ${lam.toFixed(1)} na mecz &middot; ${imie} (${druz}) &middot; zakłada, że zagra</p>
 <div class="wyn"><div class="${p>=.5?"pow":""}"><b>${(p*100).toFixed(0)}%</b>powyżej ${S.zlin.toFixed(1)}<br><small>uczciwy kurs ${(1/p).toFixed(2)}</small></div>
@@ -3003,7 +3069,7 @@ def uruchom(a, otworz=True):
                 continue
             value = ""
             if kurs_rynku:
-                value = f" | kurs {kurs_rynku:.2f} ({buk})" + (" << VALUE" if jest_value else "")
+                value = f" | kurs {kurs_rynku:.2f}" + (" << VALUE" if jest_value else "")
             sh = skutecznosc(forma_h, h, spec)
             sg = skutecznosc(forma_g, g, spec, odwroc=True)
             s2 = skutecznosc(h2h_m, h, spec)
@@ -3015,7 +3081,8 @@ def uruchom(a, otworz=True):
                                 f"{kurs_rynku:.2f}".replace(".", ",") if kurs_rynku else "",
                                 "TAK" if jest_value else "", txt(sh), txt(sg), txt(s2)])
             mecz_html["typy"].append({"kat": kat, "rk": rk, "typ": nazwa, "p": round(proc, 1), "kurs": round(1 / p, 2),
-                                      "rynek": kurs_rynku, "buk": buk, "value": jest_value, "spec": list(spec),
+                                      "rynek": kurs_rynku, "buk": None,   # nazw bukmacherów nie pokazujemy (strona jest publiczna)
+                                      "value": jest_value, "spec": list(spec),
                                       "fh": list(sh), "fg": list(sg), "h2h": list(s2)})
         poprz = {t["typ"]: t for t in historia.get(f'{kod}|{w.get("Date", "")}|{h_pokaz}|{g_pokaz}', {}).get("typy", [])}
         for x in mecz_html["typy"]:
@@ -3044,7 +3111,8 @@ def uruchom(a, otworz=True):
             for x in mecz_html["typy"] if x.get("spec")])
 
     if ESPN_ZAW["licznik"]:
-        print(f"  [zawodnicy] ESPN: {ESPN_ZAW['licznik']} zapytań (bez limitu dziennego; mecze zapamiętywane)")
+        print(f"  [zawodnicy] ESPN: {ESPN_ZAW['licznik']} zapytań, w tym odbiory {ESPN_ZAW['odb']}/{ESPN_ZAW['odb_limit']} "
+              f"(z pauzami; raz pobrane dane są zapamiętywane)")
     if os.environ.get("PUSH_SUB"):
         dzis_p = datetime.now().strftime("%Y-%m-%d")
         if a.push_teraz or (datetime.now().hour >= a.push_godzina and cache.get("push|wyslano") != dzis_p):
