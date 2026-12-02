@@ -1571,7 +1571,7 @@ def espn_gracze(cache, liga, ev_id):
     return d
 
 
-def zawodnicy_espn(cache, kod, data, h, g, lam_h, lam_a, ligi_dom=None, ile=6):
+def zawodnicy_espn(cache, kod, data, h, g, lam_h, lam_a, ligi_dom=None, ile=10):
     """Typy na zawodników z danych ESPN. None = ESPN nie zna tego meczu (wtedy próbujemy API-Football)."""
     ids = espn_ids_meczu(cache, kod, data, h, g)
     if not ids:
@@ -2195,13 +2195,17 @@ th{text-transform:none;font-size:12px;letter-spacing:0}
 .panel-ukryty{display:none!important}
 .labwrap{padding:10px 14px 14px;border-top:1px solid var(--lin)}.mecz.zw .labwrap{display:none}
 .labbtn{width:100%;padding:10px;border-radius:10px;border:1px dashed var(--lin);background:var(--bg);color:var(--txt);font:600 17px var(--cond);cursor:pointer}
-.tz{overflow-x:auto;border:1px solid var(--lin);border-radius:10px}
-.tz table{border-collapse:collapse;font-size:13px;width:max-content;min-width:100%}
-.tz th,.tz td{padding:6px 8px;text-align:center;white-space:nowrap;border-bottom:1px solid var(--lin)}
-.tz th{font-weight:600;color:var(--mut);font-size:12px}.tz th small{display:block;font-weight:400;max-width:90px;overflow:hidden;text-overflow:ellipsis}
-.tz td:first-child,.tz th:first-child{position:sticky;left:0;background:var(--card);text-align:left;z-index:1;max-width:130px;overflow:hidden;text-overflow:ellipsis}
-.tz td{font-weight:600}.tz td small{display:block;font-size:10px;font-weight:400;color:var(--mut)}
-.tz td.t{background:rgba(47,168,107,.28)}.tz td.n{color:var(--mut);font-weight:400}
+.tz{overflow-x:auto;border:1px solid var(--lin);border-radius:12px}
+.tz table{border-collapse:separate;border-spacing:3px;font-size:13px;width:max-content;min-width:100%}
+.tz th,.tz td{padding:6px 4px;text-align:center;white-space:nowrap}
+.tz th{font-weight:700;color:var(--txt);font-size:13px;min-width:58px}
+.tz th small{display:block;font-weight:400;color:var(--mut);font-size:11px;max-width:64px;margin:auto;overflow:hidden;text-overflow:ellipsis}
+.tz td:first-child,.tz th:first-child{position:sticky;left:0;background:var(--card);text-align:left;z-index:1;max-width:140px;overflow:hidden;text-overflow:ellipsis;padding-left:8px;font-weight:600}
+.tz td{font:700 17px/1.1 var(--cond);border-radius:8px}.tz td small{display:block;font:400 10px var(--sans,system-ui);color:var(--mut);margin-top:2px}
+.tz td.t{background:#2FA86B;color:#fff}.tz td.t small{color:rgba(255,255,255,.8)}
+.tz td.f{background:rgba(224,90,71,.16)}.tz td.n{color:var(--mut);font-weight:400}
+.tz td.sr{font-size:17px}.tz .pw{display:inline-block;padding:3px 8px;border-radius:999px;font:700 14px var(--cond)}
+.tz .pw.hi{background:#2FA86B;color:#fff}.tz .pw.mid{background:rgba(242,179,61,.25)}.tz .pw.lo{background:rgba(224,90,71,.2)}
 .lab{margin-top:12px}.lab .seg{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
 .lab .seg button{flex:0 0 auto;font:600 15px var(--cond);padding:5px 12px;border-radius:999px;border:1px solid var(--lin);background:var(--bg);color:var(--txt);cursor:pointer}
 .lab .seg button.on{background:var(--amber);color:var(--amber-t);border-color:var(--amber)}
@@ -2493,13 +2497,12 @@ const wier=gr.map(([imie,rows])=>{const po={};rows.forEach(r=>po[r[0]]=r);const 
 return{imie,po,v,sr:v.length?sr(v):-1,nad:v.filter(x=>x>S.lin).length}}).sort((a,b)=>b.sr-a.sr);
 const kom=(w,d)=>{const r=w.po[d];if(!r)return`<td class="n" title="nie grał">&ndash;</td>`;const x=r[i];
 if(x==null)return`<td class="n" title="brak danych">?<small>${r[10]}'</small></td>`;
-return`<td class="${x>S.lin?"t":""}" title="${d} ${r[2]?"u siebie":"wyjazd"} z ${r[1]} · ${r[10]} min">${x}<small>${r[10]}'</small></td>`};
+return`<td class="${x>S.lin?"t":"f"}" title="${d} ${r[2]?"u siebie":"wyjazd"} z ${r[1]} · ${r[10]} min">${x}<small>${r[10]}'</small></td>`};
 return`<div class="seg">${["H","A"].filter(t=>Z[t]).map(t=>`<button class="${S.st===t?"on":""}" data-tset="st" data-v="${t}">${t==="H"?m.h:m.g}</button>`).join("")}</div>
 <div class="seg male">${dost.map(([x,[n]])=>`<button class="${x===S.zs?"on":""}" data-tset="zs" data-v="${x}">${n}</button>`).join("")}</div>
 <div class="linia"><button data-tset="minus" aria-label="Zmniejsz linię">&minus;</button><span>${S.lin.toFixed(1)}</span><button data-tset="plus" aria-label="Zwiększ linię">+</button></div>
-<p class="m" style="text-align:center;margin:0 0 8px">Zielone = powyżej ${S.lin.toFixed(1)} &middot; małe liczby to minuty &middot; &ndash; nie grał</p>
-<div class="tz"><table><thead><tr><th>Zawodnik</th><th>Śr.</th><th>Powyżej</th>${daty.map(d=>`<th>${d.slice(0,5)}<small>${mecze[d][1]?"dom":"wyj."} &middot; ${mecze[d][0]}</small></th>`).join("")}</tr></thead>
-<tbody>${wier.map(w=>`<tr><td>${w.imie}</td><td><b>${w.sr<0?"&ndash;":w.sr.toFixed(2)}</b></td><td>${w.v.length?`${w.nad}/${w.v.length}`:"&ndash;"}</td>${daty.map(d=>kom(w,d)).join("")}</tr>`).join("")}</tbody></table></div>`}
+<div class="tz"><table><thead><tr><th>Zawodnik</th><th>Śr.</th><th>Powyżej</th>${daty.map(d=>`<th title="${mecze[d][1]?"u siebie":"na wyjeździe"} z ${mecze[d][0]}">${d.slice(0,5)}<small>${mecze[d][1]?"&#x1F3E0;":"&#x2708;&#xFE0F;"} ${mecze[d][0]}</small></th>`).join("")}</tr></thead>
+<tbody>${wier.map(w=>{const q=w.v.length?w.nad/w.v.length:0;return`<tr><td>${w.imie}</td><td class="sr">${w.sr<0?"&ndash;":w.sr.toFixed(1)}</td><td>${w.v.length?`<span class="pw ${q>=.8?"hi":q>=.5?"mid":"lo"}">${w.nad}/${w.v.length}</span>`:"&ndash;"}</td>${daty.map(d=>kom(w,d)).join("")}</tr>`}).join("")}</tbody></table></div>`}
 const mByKey=k=>D.find(m=>m.h+"|"+m.g+"|"+m.data===k);
 const sr=a=>a.length?a.reduce((s,x)=>s+x,0)/a.length:null;
 // oczekiwane wartości: z modelu albo (gdy go brak) z historii znanej drużyny
