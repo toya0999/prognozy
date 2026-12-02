@@ -55,21 +55,18 @@ PUCHARY_KRAJOWE = {"FAC", "EFL", "CIT", "DFB", "CDR", "CDF"}
 TERMINARZ_FD = {"E0": "epl", "E1": "championship", "SP1": "la-liga", "I1": "serie-a", "D1": "bundesliga",
                 "F1": "ligue-1", "N1": "eredivisie", "P1": "primeira-liga", "T1": "super-lig",
                 "SC0": "scottish-premiership"}
-LIGI_DLA_PUCHAROW = ["E0", "E1", "E2", "E3", "SP1", "SP2", "I1", "I2", "D1", "D2", "F1", "F2", "N1", "P1", "B1", "T1",
-                     "SC0", "G1", "POL",
+LIGI_DLA_PUCHAROW = ["E0", "E1", "SP1", "I1", "D1", "F1", "N1", "P1", "B1", "T1", "SC0", "G1", "POL",
                      "AUT", "DNK", "SWZ", "NOR", "SWE", "ROU"]
 # przybliżona siła lig (do meczów pucharowych między ligami)
 SILA = {"E0": 1.0, "SP1": 0.93, "I1": 0.92, "D1": 0.92, "F1": 0.88, "P1": 0.80, "N1": 0.80,
         "E1": 0.74, "B1": 0.76, "T1": 0.76, "SC0": 0.68, "G1": 0.70, "ARG": 0.72, "BRA": 0.76, "POL": 0.66,
-        "AUT": 0.70, "DNK": 0.68, "SWZ": 0.68, "NOR": 0.64, "SWE": 0.62, "ROU": 0.60,
-        "E2": 0.64, "E3": 0.56, "SP2": 0.68, "I2": 0.66, "D2": 0.72, "F2": 0.64}
+        "AUT": 0.70, "DNK": 0.68, "SWZ": 0.68, "NOR": 0.64, "SWE": 0.62, "ROU": 0.60}
 SILA_POTEGA = 2.0
 # Ustawienia modelu (nadpisywane parametrami). "stary" model = bez ulepszeń, do porównania w backteście.
 MODEL = {"polowa": 120, "rho": -0.08, "waga_modelu": 0.5, "sedzia": True, "kalibracja": True}
 MODEL_STARY = {"polowa": None, "rho": 0.0, "waga_modelu": 1.0, "sedzia": False, "kalibracja": False}
 KALIBRACJA = {}   # kategoria rynku -> [(średnia prognoza, faktycznie weszło), ...]   # jak mocno różnica siły lig wpływa na gole w pucharach
-NAZWY = {"E0": "Premier League", "E1": "Championship", "E2": "League One", "E3": "League Two",
-         "SP2": "LaLiga 2", "I2": "Serie B", "D2": "2. Bundesliga", "F2": "Ligue 2", "SP1": "LaLiga", "I1": "Serie A",
+NAZWY = {"E0": "Premier League", "E1": "Championship", "SP1": "LaLiga", "I1": "Serie A",
          "D1": "Bundesliga", "F1": "Ligue 1", "N1": "Eredivisie", "P1": "Portugalia",
          "T1": "Turcja", "B1": "Belgia", "SC0": "Szkocja", "G1": "Grecja",
          "ARG": "Argentyna", "BRA": "Brazylia", "POL": "Ekstraklasa", "AUT": "Austria", "DNK": "Dania", "SWZ": "Szwajcaria",
@@ -1297,8 +1294,7 @@ ESPN_LIGI = {"E0": "eng.1", "E1": "eng.2", "SP1": "esp.1", "I1": "ita.1", "D1": 
              "POL": "pol.1", "ARG": "arg.1", "BRA": "bra.1", "AUT": "aut.1", "DNK": "den.1", "SWZ": "sui.1",
              "NOR": "nor.1", "SWE": "swe.1", "ROU": "rou.1", "LM": "uefa.champions", "LE": "uefa.europa",
              "LK": "uefa.europa.conf", "FAC": "eng.fa", "EFL": "eng.league_cup", "CIT": "ita.coppa_italia",
-             "DFB": "ger.dfb_pokal", "CDR": "esp.copa_del_rey", "CDF": "fra.coupe_de_france",
-             "E2": "eng.3", "E3": "eng.4", "SP2": "esp.2", "I2": "ita.2", "D2": "ger.2", "F2": "fra.2"}
+             "DFB": "ger.dfb_pokal", "CDR": "esp.copa_del_rey", "CDF": "fra.coupe_de_france"}
 ESPN = "https://site.api.espn.com/apis/site/v2/sports/soccer"
 
 
