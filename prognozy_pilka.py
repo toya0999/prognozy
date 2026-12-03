@@ -1031,9 +1031,14 @@ def typy_z_wystepow(h, g, dane):
                 ("odbiory 1+", "tk", 1, 1.0, 0.80, 5),
                 ("odbiory 2+", "tk", 2, 1.0, 0.62, 4),
             ]
+            wszystkie = wyst
             for nazwa, pole, prog, f_adj, p_min, seria_min in rynki:
-                if any(w.get(pole) is None for w in wyst):
-                    continue                   # tej statystyki nie ma w źródle (np. odbiory w ESPN)
+                wyst = [w for w in wszystkie if w.get(pole) is not None]
+                if len(wyst) < 4 and len(wyst) < len(wszystkie):
+                    continue                   # za mało meczów z tą statystyką (np. odbiory jeszcze się dociągają)
+                if len(wyst) < 3:
+                    continue
+                mins = sum(w["min"] for w in wyst)
                 suma = sum(w[pole] for w in wyst)
                 if pole == "kar":
                     suma, mins_ = suma + 0.18, mins + 90  # wygładzenie małej próbki

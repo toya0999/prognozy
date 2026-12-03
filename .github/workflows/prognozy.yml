@@ -2,7 +2,7 @@ name: Prognozy
 
 on:
   schedule:
-    # Godziny polskie: tydzień 8, 18, 23; weekend 10, 13, 16, 18, 20, 23.
+    # Godziny polskie (harmonogram odświeżony 03.12): tydzień 8, 18, 23; weekend 10, 13, 16, 18, 20, 23.
     # GitHub liczy w UTC, a Polska ma czas zimowy/letni, więc startujemy w obu wariantach,
     # a krok "czas" przepuszcza tylko właściwą godzinę.
     - cron: "5 6,7,16,17,21,22 * * 1-5"
