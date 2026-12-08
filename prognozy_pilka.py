@@ -1336,15 +1336,16 @@ def espn_mecze(cache, kod, dzien):
     return dane
 
 
-def espn_statystyki(cache, kod, ev_id):
+def espn_statystyki(cache, kod, ev_id, j=None):
     k = f"espn|st|{ev_id}"
     st = cache.get(k)
     if st:
         return st
-    try:
-        j, _ = pobierz_json(f"{ESPN}/{ESPN_LIGI[kod]}/summary?event={ev_id}")
-    except Exception:
-        return {}
+    if j is None:
+        try:
+            j, _ = pobierz_json(f"{ESPN}/{ESPN_LIGI[kod]}/summary?event={ev_id}")
+        except Exception:
+            return {}
     st = {}
     for t in (j.get("boxscore") or {}).get("teams", []):
         strona = "H" if t.get("homeAway") == "home" else "A"
@@ -1370,6 +1371,67 @@ def espn_statystyki(cache, kod, ev_id):
     if st:
         cache.set(k, st)
     return st
+
+
+ESPN_STAT = {"licznik": 0, "limit": 500}
+KOL_ESPN = ("HC", "AC", "HY", "AY", "HR", "AR", "HS", "AS", "HST", "AST")
+
+
+def uzupelnij_z_espn(cache, kod, mecze, dni_wstecz=150):
+    """Ligi z plików /new/ nie mają rożnych, kartek i strzałów - dociągamy je z ESPN (każdy mecz raz, z pauzami)."""
+    slug = ESPN_LIGI.get(kod)
+    if not slug or kod == "POL":
+        return 0
+    k = f"espn|teams|{slug}"
+    druzyny = cache.get(k, 24 * 7)
+    if druzyny is None:
+        try:
+            j = _espn(f"{ESPN}/{slug}/teams")
+            druzyny = [[t["team"]["id"], t["team"].get("displayName", "")]
+                       for t in (((j.get("sports") or [{}])[0].get("leagues") or [{}])[0].get("teams") or [])]
+            cache.set(k, druzyny)
+        except Exception as e:
+            print(f"  {NAZWY.get(kod, kod)}: ESPN - brak listy drużyn ({e})")
+            return 0
+    granica = (date.today() - timedelta(days=dni_wstecz)).isoformat()
+    zdarzenia = {}                                     # id meczu -> (data, nazwa drużyny z ESPN)
+    for tid, nazwa in druzyny:
+        for dt, ev_id, _ in espn_ostatnie(cache, [slug], tid, 60):
+            if dt >= granica:
+                zdarzenia.setdefault(ev_id, (dt, nazwa))
+    # wiersze z football-data bez statystyk, po dacie
+    po_dacie = {}
+    for w, _ in mecze:
+        if num(w, "HC") is None:
+            po_dacie.setdefault(data_meczu(w).date().isoformat(), []).append(w)
+    pasuje = lambda a, b: bool(znajdz(a, {normalizuj(b): 1}))
+    uzup = 0
+    for ev_id, (dt, nazwa) in sorted(zdarzenia.items(), key=lambda x: x[1][0], reverse=True):
+        d0 = date.fromisoformat(dt)
+        kand = [w for dd in (d0, d0 - timedelta(days=1), d0 + timedelta(days=1))
+                for w in po_dacie.get(dd.isoformat(), []) if num(w, "HC") is None
+                and (pasuje(w["HomeTeam"], nazwa) or pasuje(w["AwayTeam"], nazwa))]
+        if len(kand) != 1:
+            continue
+        st = cache.get(f"espn|st|{ev_id}")
+        if not st and not cache.get(f"espn|stbrak|{ev_id}"):
+            if ESPN_STAT["licznik"] >= ESPN_STAT["limit"] or ESPN_ZAW["stop"]:
+                continue
+            ESPN_STAT["licznik"] += 1
+            try:
+                j = _espn(f"{ESPN}/{slug}/summary?event={ev_id}", pauza=(0.1, 0.25))   # pauza + kontrola blokady
+                ESPN_ZAW["licznik"] -= 1        # nie zjadamy limitu zawodników
+            except Exception:
+                continue
+            st = espn_statystyki(cache, kod, ev_id, j)
+            if not st:
+                cache.set(f"espn|stbrak|{ev_id}", 1)   # ESPN nie ma statystyk tego meczu - nie pytamy ponownie
+        if st and "HC" in st:
+            for kol in KOL_ESPN:
+                if kol in st and num(kand[0], kol) is None:
+                    kand[0][kol] = str(st[kol])
+            uzup += 1
+    return uzup
 
 
 def espn_id_rozegranego(cache, e):
@@ -2893,6 +2955,7 @@ def uruchom(a, otworz=True):
         t = laduj_tekst(url, lok)
         return list(csv.DictReader(io.StringIO(t))) if t else []
 
+    cache = Cache(a.cache)
     modele, surowe = {}, {}
     dzis = date.today()
     for kod in ligi_dane:
@@ -2917,6 +2980,13 @@ def uruchom(a, otworz=True):
                     mecze += [(w, waga) for w in wiersze]
                 except Exception as e:
                     print(f"  {kod} {sez}: nie pobrano ({e})")
+        if kod in NOWE_LIGI and not a.dane and mecze:
+            try:
+                n_ = uzupelnij_z_espn(cache, kod, mecze)
+                if n_:
+                    print(f"  {NAZWY.get(kod, kod)}: rożne/kartki/strzały z ESPN dla {n_} meczów")
+            except Exception as e:
+                print(f"  {NAZWY.get(kod, kod)}: ESPN - błąd uzupełniania ({e})")
         modele[kod] = Liga(mecze, datetime.now(), MODEL["polowa"])
         surowe[kod] = mecze
         print(f"  {NAZWY.get(kod, kod)}: {len(mecze)} meczów w bazie")
@@ -3019,7 +3089,6 @@ def uruchom(a, otworz=True):
             wybrane.append(w)
         terminarz = sorted(wybrane, key=lambda w: (datetime.strptime(w["Date"], "%d/%m/%Y"), w.get("Time", "")))
 
-    cache = Cache(a.cache)
     kursy_api = {}
     if a.odds_key and terminarz:
         kursy_api = kursy_odds_api(a.odds_key, sorted({w["Div"] for w in terminarz}), cache, a.kursy_co)
