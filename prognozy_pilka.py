@@ -2246,7 +2246,7 @@ th{text-transform:none;font-size:12px;letter-spacing:0}
 </style></head><body>
 <header><div class="bar1"><img src="icon-192.png" alt=""><span class="brand">Prognozy</span>
 <span class="czas">Aktualizacja<br>__DATA__</span></div>
-<nav class="taby" id="taby"><button class="tab on" data-tab="mecze">Mecze</button><button class="tab" data-tab="vb">Value bety</button>
+<nav class="taby" id="taby"><button class="tab on" data-tab="mecze">Mecze</button><button class="tab" data-tab="zaw">Zawodnicy</button><button class="tab" data-tab="vb">Value bety</button>
 <button class="tab" data-tab="gen">Generator</button><a class="tab" href="rozliczenie.html">Rozliczenie</a>__BT__
 <button class="tab" data-tab="stan">Stan danych</button><a class="tab" href="#" id="dzwonek">&#x1F514;</a></nav>
 <div class="kpi" id="kpi"></div>
@@ -2265,8 +2265,8 @@ th{text-transform:none;font-size:12px;letter-spacing:0}
 <option value="f">forma (średnia obu drużyn)</option>
 <option value="h">H2H</option></select></label>
 <label>Liga <select id="liga"><option value="">wszystkie</option></select></label>
-<label>Typy <select id="kat"><option value="">wszystkie</option><option value="mecz">cały mecz</option>
-<option value="druz">statystyki drużyn</option><option value="gosp">tylko gospodarz</option><option value="gosc">tylko gość</option><option value="zaw">zawodnicy</option></select></label>
+<label id="katL">Typy <select id="kat"><option value="">wszystkie</option><option value="mecz">cały mecz</option>
+<option value="druz">statystyki drużyn</option><option value="gosp">tylko gospodarz</option><option value="gosc">tylko gość</option></select></label>
 <label><input type="checkbox" id="razem"> wszystkie typy w jednej liście</label>
 <input type="search" id="szukaj" placeholder="Szukaj drużyny lub ligi">
 
@@ -2274,8 +2274,7 @@ th{text-transform:none;font-size:12px;letter-spacing:0}
 <div class="chipy" id="chipy">
 <button class="chip on" data-rk="">Wszystkie</button><button class="chip" data-rk="wynik">&#x1F3C6; Wynik</button>
 <button class="chip" data-rk="bramki">&#x26BD; Bramki</button><button class="chip" data-rk="rozne">&#x1F6A9; Rożne</button>
-<button class="chip" data-rk="kartki">&#x1F7E8; Kartki</button><button class="chip" data-rk="strzaly">&#x1F3AF; Strzały</button>
-<button class="chip" data-rk="zaw">&#x1F464; Zawodnicy</button></div>
+<button class="chip" data-rk="kartki">&#x1F7E8; Kartki</button><button class="chip" data-rk="strzaly">&#x1F3AF; Strzały</button></div>
 <div class="chipy" id="dni"></div></header>
 <main><p class="leg panel-ukryty">Forma = ile razy dany typ wszedł w ostatnich __N__ meczach drużyny (dla gościa z jego perspektywy). H2H = w bezpośrednich meczach z 5 sezonów. Kolory: zielony = częściej, pomarańczowy = rzadziej.</p>
 <details id="vb" open><summary>&#x1F48E; Value bety</summary>
@@ -2391,7 +2390,7 @@ return`<span class="st">${s[0]}/${s[1]}<span class="bar"><i style="width:${q*100
 const r=s=>s[1]?s[0]/s[1]:-1;
 const KLUCZ={p:x=>-x.p,t:x=>x.m.ts,kd:x=>-x.kurs,kr:x=>x.kurs,rd:x=>-(x.rynek||0),f:x=>-((r(x.fh)+r(x.fg))/2),h:x=>-r(x.h2h)};
 const sortuj=a=>a.sort((x,y)=>KLUCZ[sort.value](x)-KLUCZ[sort.value](y)||y.p-x.p);
-let RK="",DZIEN="",TYLKO_UL=false,UL=new Set();
+let RK="",DZIEN="",TYLKO_UL=false,UL=new Set(),TRYB="mecze";   // TRYB: zakładka Mecze albo Zawodnicy
 try{UL=new Set(JSON.parse(localStorage.getItem("ulubione")||"[]"))}catch(e){}
 const mkey=m=>m.h+"|"+m.g+"|"+m.data;
 const brakTxt=()=>TYLKO_UL&&![...UL].some(k=>D.some(m=>mkey(m)===k))?'<p>Nie masz jeszcze ulubionych meczów. Dotknij &#9734; przy meczu, żeby go dodać.</p>':'<p>Brak typów przy tych filtrach.</p>';
@@ -2430,7 +2429,7 @@ ${t.map(({x,ev})=>`<tr><td class="c-btn"><button class="dod${K.has(x.id)?" on":"
 for(const e of [vpod,vmin,vpmin,vmax,vsort])e.addEventListener("input",value);
 function rys(){value();const mn=+min.value,mf=+minf.value/100,v=val.checked,q=szukaj.value.toLowerCase();
 minv.textContent=mn;minfv.textContent=minf.value;let html="";
-const ok=x=>pasujeKat(x)&&x.p>=mn&&(!v||x.value)&&(!mf||[x.fh,x.fg].every(s=>s[1]&&s[0]/s[1]>=mf));
+const ok=x=>(TRYB==="zaw"?x.kat==="zaw":x.kat!=="zaw")&&pasujeKat(x)&&x.p>=mn&&(!v||x.value)&&(!mf||[x.fh,x.fg].every(s=>s[1]&&s[0]/s[1]>=mf));
 const pasuje=m=>!q||(m.h+" "+m.g+" "+m.liga).toLowerCase().includes(q);
 if(razem.checked){const t=sortuj(D.filter(pasuje).flatMap(m=>m.typy.filter(ok)));
 lista.innerHTML=t.length?`<div class="mecz"><div class="wrap"><table><tr><th></th><th>Mecz</th><th>Typ</th><th>Prawd.</th><th>Uczciwy kurs</th><th>Kurs rynku</th><th>Forma gosp.</th><th>Forma gościa</th><th>H2H</th></tr>
@@ -2450,17 +2449,20 @@ html+=`<div class="mecz${zw?" zw":""}" data-mk="${mk}"><div class="top"><span cl
 <div class="info"><span>H2H: ${m.h2h.length?m.h2h.join(" &middot; "):"brak meczów"}</span></div></div>
 <div class="wrap"><table><tr><th></th><th>Typ</th><th>Prawd.</th><th>Uczciwy kurs</th><th>Kurs rynku</th><th>Forma ${m.h}</th><th>Forma ${m.g}</th><th>H2H</th></tr>
 ${t.map(x=>`<tr>${wiersz(x)}</tr>`).join("")}
-</table></div>${m.lab?`<div class="labwrap"><button class="labbtn" data-labopen="${mk}">&#x1F527; Sprawdź własną linię</button>
-<div class="lab${LABOTW.has(mk)?"":" panel-ukryty"}" data-lab="${mk}">${LABOTW.has(mk)?labHTML(m):""}</div>
-${m.lab.zaw?`<button class="labbtn" style="margin-top:8px" data-tabopen="${mk}">&#x1F4CB; Tabela zawodników</button>
-<div class="lab${TABOTW.has(mk)?"":" panel-ukryty"}" data-ztab="${mk}">${TABOTW.has(mk)?tabHTML(m):""}</div>`:""}</div>`:""}</div>`}
+</table></div>${m.lab&&(TRYB!=="zaw"||m.lab.zaw)?`<div class="labwrap">${TRYB==="zaw"?`<button class="labbtn" data-tabopen="${mk}">&#x1F4CB; Tabela zawodników</button>
+<div class="lab${TABOTW.has(mk)?"":" panel-ukryty"}" data-ztab="${mk}">${TABOTW.has(mk)?tabHTML(m):""}</div>
+<button class="labbtn" style="margin-top:8px" data-labopen="${mk}">&#x1F527; Sprawdź linię zawodnika</button>`:`<button class="labbtn" data-labopen="${mk}">&#x1F527; Sprawdź własną linię</button>`}
+<div class="lab${LABOTW.has(mk)?"":" panel-ukryty"}" data-lab="${mk}">${LABOTW.has(mk)?labHTML(m):""}</div></div>`:""}</div>`}
 lista.innerHTML=(html?`<div class="zwbar"><button class="kbt sz" id="zwAll">&#9656; Zwiń wszystkie</button><button class="kbt sz" id="rozAll">&#9662; Rozwiń wszystkie</button></div>`:"")+(html||brakTxt())}
 const STAN=__STAN__;
 // zakładki
-const PANELE={mecze:["lista"],vb:["vb"],gen:["gen"],stan:["stan"]};
+const PANELE={mecze:["lista"],zaw:["lista"],vb:["vb"],gen:["gen"],stan:["stan"]};
 taby.addEventListener("click",e=>{const b=e.target.closest("[data-tab]");if(!b)return;
 taby.querySelectorAll("[data-tab]").forEach(x=>x.classList.toggle("on",x===b));
-for(const [t,ids] of Object.entries(PANELE))ids.forEach(id=>document.getElementById(id).classList.toggle("panel-ukryty",t!==b.dataset.tab));
+const widoczne=new Set(PANELE[b.dataset.tab]||[]);
+for(const ids of Object.values(PANELE))ids.forEach(id=>document.getElementById(id).classList.toggle("panel-ukryty",!widoczne.has(id)));
+if(b.dataset.tab==="mecze"||b.dataset.tab==="zaw"){const nowy=b.dataset.tab;if(nowy!==TRYB){TRYB=nowy;
+chipy.style.display=katL.style.display=TRYB==="zaw"?"none":"";if(TRYB==="zaw"){RK="";kat.value="";chipy.querySelectorAll("[data-rk]").forEach(c=>c.classList.toggle("on",c.dataset.rk===""))}rys()}}
 if(b.dataset.tab==="vb")vb.open=true;if(b.dataset.tab==="gen")gen.open=true;scrollTo({top:0})});
 ["vb","gen"].forEach(id=>document.getElementById(id).classList.add("panel-ukryty"));
 // liczby na górze
@@ -2525,7 +2527,7 @@ const zawGracz=(m,S)=>(m.lab.zaw[S.zp[0]]||[])[S.zp[1]];
 const zawLinia=(m,S)=>{if(!zstDost(m,S).some(([k_])=>k_===S.zs))S.zs="sh";S.zlin=Math.floor(sr(zawGracz(m,S)[1].map(r=>r[ZST[S.zs][1]]).filter(x=>x!=null)))+.5};
 function zawStart(m,S){const L=zawLista(m);if(!L.length)return false;if(!S.zp){
 const b=L.slice().sort((x,y)=>sr(y[2][1].map(r=>r[5]))-sr(x[2][1].map(r=>r[5])))[0];S.zp=[b[0],b[1]];S.zs="sh";zawLinia(m,S)}return true}
-const segRyn=(m,S)=>`<div class="seg">${Object.entries(RYN).filter(([r])=>lamFor(m,r)).map(([r,[n]])=>`<button class="${r===S.rk?"on":""}" data-lset="rk" data-v="${r}">${n}</button>`).join("")}${zawLista(m).length?`<button class="${S.rk==="zaw"?"on":""}" data-lset="rk" data-v="zaw">&#x1F464; Zawodnik</button>`:""}</div>`;
+const segRyn=(m,S)=>TRYB==="zaw"?"":`<div class="seg">${Object.entries(RYN).filter(([r])=>lamFor(m,r)).map(([r,[n]])=>`<button class="${r===S.rk?"on":""}" data-lset="rk" data-v="${r}">${n}</button>`).join("")}</div>`;
 function zawBarInfo(m,S,j){const g=zawGracz(m,S);if(j==null)return"Najedź albo dotknij słupka, żeby zobaczyć mecz.";const r=g[1].filter(r=>r[ZST[S.zs][1]]!=null)[j];if(!r)return"";const x=r[ZST[S.zs][1]];
 return`<b>${r[0]}</b> &middot; ${r[2]?"u siebie":"na wyjeździe"} z ${r[1]} &middot; ok. ${r[10]} min<br>${ZST[S.zs][0]}: <b>${x}</b> (${x>S.zlin?"powyżej":"poniżej"} ${S.zlin.toFixed(1)})`}
 function zawHTML(m,S){const [imie,rows0]=zawGracz(m,S),i=ZST[S.zs][1],rows=rows0.filter(r=>r[i]!=null),v=rows.map(r=>r[i]),lam=sr(v),tr=v.filter(x=>x>S.zlin).length;
@@ -2555,7 +2557,8 @@ return`<b>${r[0]}</b> &middot; ${r[2]?`${druz} &ndash; ${r[1]}`:`${r[1]} &ndash;
 ${RYN[S.rk][0]}: ${druz} ${r[i]}, ${r[1]} ${r[i+1]} &rarr; liczone: <b>${v[1]}</b> (${v[1]>S.lin?"powyżej":"poniżej"} ${S.lin.toFixed(1)})`}
 function wartosc(r,rk,cel,swoja){const i=RYN[rk][1],own=r[i],opp=r[i+1];if(own==null||opp==null)return null;
 if(cel==="mecz")return own+opp;return swoja?own:opp}
-function labHTML(m){if(labStan(m).rk==="zaw"&&zawStart(m,labStan(m)))return zawHTML(m,labStan(m));const S=labStan(m),LL=lamFor(m,S.rk),L1=LL.l,lamv=S.cel==="mecz"?L1[0]+L1[1]:L1[S.cel==="h"?0:1];
+function labHTML(m){const S0=labStan(m);if(TRYB==="zaw")return zawStart(m,S0)?zawHTML(m,S0):'<p class="m">Brak danych zawodników dla tego meczu.</p>';
+if(S0.rk==="zaw")S0.rk=lamFor(m,"rozne")?"rozne":"gole";const S=labStan(m),LL=lamFor(m,S.rk),L1=LL.l,lamv=S.cel==="mecz"?L1[0]+L1[1]:L1[S.cel==="h"?0:1];
 let p=powyzej(S.lin,lamv);const kat=RYN[S.rk][2];p=kalibruj(p,kat);const q=1-p,k=parseFloat(String(S.kurs).replace(",",".")),kq=parseFloat(String(S.kursq).replace(",","."));
 const ev=k>1?p*k-1:null,evq=kq>1?q*kq-1:null;
 const vb=e=>e==null?"":`<span class="${e>0?"valb":"m"}">${e>0?`VALUE +${(e*100).toFixed(0)}%`:`bez value (${(e*100).toFixed(0)}%)`}</span>`;
@@ -2585,7 +2588,7 @@ if(TABOTW.has(k)){TABOTW.delete(k);box.classList.add("panel-ukryty")}else{TABOTW
 const tb=e.target.closest("[data-tset]");if(tb){const box=tb.closest("[data-ztab]"),m=mByKey(box.dataset.ztab),S=TABST[box.dataset.ztab];
 if(tb.dataset.tset==="st")S.st=tb.dataset.v;else if(tb.dataset.tset==="zs"){S.zs=tb.dataset.v;S.lin=.5}else if(tb.dataset.tset==="minus")S.lin=Math.max(.5,S.lin-1);else S.lin+=1;
 box.innerHTML=tabHTML(m);return}
-const o=e.target.closest("[data-labopen]");if(o){const k=o.dataset.labopen,box=o.parentElement.querySelector(".lab");
+const o=e.target.closest("[data-labopen]");if(o){const k=o.dataset.labopen,box=o.parentElement.querySelector("[data-lab]");
 if(LABOTW.has(k)){LABOTW.delete(k);box.classList.add("panel-ukryty")}else{LABOTW.add(k);box.innerHTML=labHTML(mByKey(k));box.classList.remove("panel-ukryty")}return}
 const b=e.target.closest("[data-lset]");if(b&&b.dataset.lset!=="kurs"){const box=b.closest("[data-lab]"),m=mByKey(box.dataset.lab),S=labStan(m);
 S.bar=null;S.zbar=null;if(b.dataset.lset==="rk"&&b.dataset.v==="zaw"){S.rk="zaw";zawStart(m,S)}
