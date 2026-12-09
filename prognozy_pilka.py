@@ -2282,6 +2282,9 @@ th{text-transform:none;font-size:12px;letter-spacing:0}
 .lab .wyn{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}
 .lab .wyn div{background:var(--bg);border-radius:12px;padding:10px;text-align:center;font-size:14px}
 .lab .wyn b{display:block;font:700 30px var(--cond)}.lab .wyn .pow b{color:var(--win)}.lab .wyn small{color:var(--mut);font-size:12px}
+.lvrow{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin:4px 0 10px;font-size:14px}
+.lvrow label{display:flex;align-items:center;gap:6px}
+.lvin{font:700 16px var(--cond);padding:6px 8px;border-radius:8px;border:1px solid var(--lin);background:var(--bg);color:var(--txt);text-align:center}
 .kursl{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:13px;color:var(--mut);margin:4px 0 12px}
 .kursl input{width:80px;padding:6px 8px;border-radius:8px;border:1px solid var(--lin);background:var(--bg);color:var(--txt);font:600 16px var(--cond)}
 .valb{background:var(--amber);color:var(--amber-t);font-weight:700;padding:2px 8px;border-radius:6px}
@@ -2514,7 +2517,9 @@ ${t.map(x=>`<tr>${wiersz(x)}</tr>`).join("")}
 </table></div>${m.lab&&(TRYB!=="zaw"||m.lab.zaw)?`<div class="labwrap">${TRYB==="zaw"?`<button class="labbtn" data-tabopen="${mk}">&#x1F4CB; Tabela zawodników</button>
 <div class="lab${TABOTW.has(mk)?"":" panel-ukryty"}" data-ztab="${mk}">${TABOTW.has(mk)?tabHTML(m):""}</div>
 <button class="labbtn" style="margin-top:8px" data-labopen="${mk}">&#x1F527; Sprawdź linię zawodnika</button>`:`<button class="labbtn" data-labopen="${mk}">&#x1F527; Sprawdź własną linię</button>`}
-<div class="lab${LABOTW.has(mk)?"":" panel-ukryty"}" data-lab="${mk}">${LABOTW.has(mk)?labHTML(m):""}</div></div>`:""}</div>`}
+<div class="lab${LABOTW.has(mk)?"":" panel-ukryty"}" data-lab="${mk}">${LABOTW.has(mk)?labHTML(m):""}</div>
+${TRYB!=="zaw"?`<button class="labbtn" style="margin-top:8px" data-liveopen="${mk}">&#x23F1;&#xFE0F; Kalkulator na żywo</button>
+<div class="lab${LIVEOTW.has(mk)?"":" panel-ukryty"}" data-live="${mk}">${LIVEOTW.has(mk)?liveHTML(m):""}</div>`:""}</div>`:""}</div>`}
 lista.innerHTML=(html?`<div class="zwbar"><button class="kbt sz" id="zwAll">&#9656; Zwiń wszystkie</button><button class="kbt sz" id="rozAll">&#9662; Rozwiń wszystkie</button></div>`:"")+(html||brakTxt())}
 const STAN=__STAN__;
 // zakładki
@@ -2552,6 +2557,32 @@ const c=v=>Math.min(.99,Math.max(.01,v));if(p<=pk[0][0])return c(p+pk[0][1]-pk[0
 for(let i=0;i<pk.length-1;i++){const [x1,y1]=pk[i],[x2,y2]=pk[i+1];if(p>=x1&&p<=x2)return c(y1+(y2-y1)*(p-x1)/((x2-x1)||1))}return p};
 const pois=(k,l)=>{let r=Math.exp(-l);for(let i=1;i<=k;i++)r*=l/i;return r};
 const powyzej=(lin,l)=>{let s=0;for(let k=0;k<=Math.floor(lin);k++)s+=pois(k,l);return 1-s};
+// ---- kalkulator na żywo: oczekiwania z modelu skrócone do pozostałego czasu i poprawione tempem z boiska
+const LIVEOTW=new Set(),LIVEST={},LIVE_WAGA={gole:2,rozne:1,kartki:1.2,strzaly:.7,celne:.8},MECZ_MIN=94;
+function liveStan(m){const k=m.h+"|"+m.g+"|"+m.data;if(!LIVEST[k])LIVEST[k]={min:45,gh:0,ga:0,rk:"gole",cel:"mecz",lin:2.5,kurs:"",kursq:"",oh:"",oa:"",sh:"",sa:""};return LIVEST[k]}
+function liveLicz(m,S){const L=lamFor(m,S.rk).l,mn=Math.min(Math.max(+S.min||0,0),MECZ_MIN),e=mn/MECZ_MIN,r=1-e,w=LIVE_WAGA[S.rk];
+const teraz=S.rk==="gole"?[+S.gh||0,+S.ga||0]:[+S.oh||0,+S.oa||0];
+const lr=[0,1].map(i=>{let rate=(L[i]*w+teraz[i])/(w+e);            // tempo na cały mecz po uwzględnieniu tego, co już było
+if(S.rk==="gole"){const sl=lamFor(m,"strzaly"),so=[S.sh,S.sa][i];if(sl&&so!==""&&e>.05){const S0=sl.l[i];
+rate*=Math.min(1.6,Math.max(.6,Math.pow((+so+S0*1)/(S0*(1+e)),.6)))}}return rate*r});
+const cur=S.cel==="mecz"?teraz[0]+teraz[1]:teraz[S.cel==="h"?0:1],lam=S.cel==="mecz"?lr[0]+lr[1]:lr[S.cel==="h"?0:1];
+const p=S.lin-cur<0?1:powyzej(S.lin-cur,lam);return{cur,lam,kon:cur+lam,p:Math.min(.995,Math.max(.005,p))}}
+function liveWyn(m,S){const {cur,kon,p}=liveLicz(m,S),q=1-p,k=parseFloat(String(S.kurs).replace(",",".")),kq=parseFloat(String(S.kursq).replace(",","."));
+const vb=(pp,kk)=>kk>1?`<span class="${pp*kk-1>0?"valb":"m"}">${pp*kk-1>0?`VALUE +${((pp*kk-1)*100).toFixed(0)}%`:`bez value (${((pp*kk-1)*100).toFixed(0)}%)`}</span>`:"";
+return`<p class="m" style="text-align:center;margin:0">teraz ${cur} &middot; spodziewany koniec ok. ${kon.toFixed(1)}</p>
+<div class="wyn"><div class="${p>=.5?"pow":""}"><b>${(p*100).toFixed(0)}%</b>powyżej ${S.lin.toFixed(1)}<br><small>uczciwy kurs ${(1/p).toFixed(2)}</small> ${vb(p,k)}</div>
+<div class="${q>.5?"pow":""}"><b>${(q*100).toFixed(0)}%</b>poniżej ${S.lin.toFixed(1)}<br><small>uczciwy kurs ${(1/q).toFixed(2)}</small> ${vb(q,kq)}</div></div>`}
+function liveHTML(m){const S=liveStan(m),dost=Object.keys(LIVE_WAGA).filter(r=>lamFor(m,r));if(!dost.includes(S.rk))S.rk="gole";
+const pole=(n,v,ph,w)=>`<input inputmode="numeric" class="lvin" style="width:${w||52}px" data-lvin="${n}" value="${v}" placeholder="${ph}">`;
+const gole=S.rk==="gole";
+return`<div class="lvrow"><label>Minuta ${pole("min",S.min,"45",58)}</label><label>Wynik ${pole("gh",S.gh,"0",44)} : ${pole("ga",S.ga,"0",44)}</label></div>
+<div class="seg">${dost.map(r=>`<button class="${r===S.rk?"on":""}" data-lv="rk" data-v="${r}">${RYN[r][0]}</button>`).join("")}</div>
+<div class="seg male">${[["mecz","Cały mecz"],["h",m.h],["a",m.g]].map(([v,n])=>`<button class="${S.cel===v?"on":""}" data-lv="cel" data-v="${v}">${n}</button>`).join("")}</div>
+${gole?`<div class="lvrow"><span class="m">Strzały do tej pory (opcjonalnie):</span><label>${m.h} ${pole("sh",S.sh,"–")}</label><label>${m.g} ${pole("sa",S.sa,"–")}</label></div>`:
+`<div class="lvrow"><span class="m">${RYN[S.rk][0]} do tej pory:</span><label>${m.h} ${pole("oh",S.oh,"0")}</label><label>${m.g} ${pole("oa",S.oa,"0")}</label></div>`}
+<div class="linia"><button data-lv="minus" aria-label="Zmniejsz linię">&minus;</button><span>${S.lin.toFixed(1)}</span><button data-lv="plus" aria-label="Zwiększ linię">+</button></div>
+<div class="kursl">Kurs na żywo: powyżej ${pole("kurs",S.kurs,"1.85",64)} poniżej ${pole("kursq",S.kursq,"1.95",64)}</div>
+<div class="lvwyn">${liveWyn(m,S)}</div>`}
 const RYN={gole:["Gole",3,"bramki"],rozne:["Rożne",5,"rozne"],kartki:["Kartki",7,"kartki"],strzaly:["Strzały",9,"strzaly"],celne:["Celne",11,"strzaly"]};
 const LABOTW=new Set(),LABST={},TABOTW=new Set(),TABST={};
 // ---- tabela zawodników: wiersze = zawodnicy, kolumny = ostatnie mecze drużyny
@@ -2645,6 +2676,11 @@ ${LL.est?`<p class="m" style="text-align:center;margin:4px 0 0">&#x2139;&#xFE0F;
 <div class="hist">${pasek(m.h,"ost. "+m.lab.hh.length,m.lab.hh,true,0)}${pasek(m.g,"ost. "+m.lab.ha.length,m.lab.ha,true,1)}${pasek("H2H","5 sezonów",m.lab.h2h,true,2)}</div>
 <div class="barinfo m">${barInfo(m,S)}</div>`}
 lista.addEventListener("click",e=>{
+const lo=e.target.closest("[data-liveopen]");if(lo){const k=lo.dataset.liveopen,box=lo.parentElement.querySelector("[data-live]");
+if(LIVEOTW.has(k)){LIVEOTW.delete(k);box.classList.add("panel-ukryty")}else{LIVEOTW.add(k);box.innerHTML=liveHTML(mByKey(k));box.classList.remove("panel-ukryty")}return}
+const lb=e.target.closest("[data-lv]");if(lb){const box=lb.closest("[data-live]"),m=mByKey(box.dataset.live),S=liveStan(m),t=lb.dataset.lv;
+if(t==="rk"||t==="cel"){S[t]=lb.dataset.v;S.reczna=false;const {cur,lam}=liveLicz(m,S);S.lin=Math.max(.5,Math.floor(cur+lam)+.5)}
+else if(t==="minus"){S.lin=Math.max(.5,S.lin-1);S.reczna=true}else{S.lin+=1;S.reczna=true}box.innerHTML=liveHTML(m);return}
 const to=e.target.closest("[data-tabopen]");if(to){const k=to.dataset.tabopen,box=to.parentElement.querySelector("[data-ztab]");
 if(TABOTW.has(k)){TABOTW.delete(k);box.classList.add("panel-ukryty")}else{TABOTW.add(k);box.innerHTML=tabHTML(mByKey(k));box.classList.remove("panel-ukryty")}return}
 const tb=e.target.closest("[data-tset]");if(tb){const box=tb.closest("[data-ztab]"),m=mByKey(box.dataset.ztab),S=TABST[box.dataset.ztab];
@@ -2674,6 +2710,9 @@ const box=bar.closest("[data-lab]"),m=mByKey(box.dataset.lab),S=labStan(m);
 box.querySelector(".barinfo").innerHTML=barInfo(m,S,bar.dataset.bar.split("|").map(Number))});
 lista.addEventListener("mouseout",e=>{const bar=e.target.closest("[data-bar]");if(!bar)return;
 const box=bar.closest("[data-lab]"),m=mByKey(box.dataset.lab);box.querySelector(".barinfo").innerHTML=barInfo(m,labStan(m))});
+lista.addEventListener("input",e=>{const lv=e.target.closest("[data-lvin]");if(lv){const box=lv.closest("[data-live]"),m=mByKey(box.dataset.live),S=liveStan(m);
+S[lv.dataset.lvin]=lv.value;if(!S.reczna&&!lv.dataset.lvin.startsWith("kurs")){const {cur,lam}=liveLicz(m,S);S.lin=Math.max(.5,Math.floor(cur+lam)+.5);
+box.querySelector(".linia span").textContent=S.lin.toFixed(1)}box.querySelector(".lvwyn").innerHTML=liveWyn(m,S);return}});
 lista.addEventListener("input",e=>{const i=e.target.closest('[data-lset="kurs"]');if(!i)return;const box=i.closest("[data-lab]"),m=mByKey(box.dataset.lab);
 const pole=i.dataset.pole||"kurs";labStan(m)[pole]=i.value;const pos=i.selectionStart;box.innerHTML=labHTML(m);const n=box.querySelector(`[data-pole="${pole}"]`);n.focus();try{n.setSelectionRange(pos,pos)}catch(x){}});
 let ZWIN_DOM=innerWidth<=640;const PRZEL=new Set();
