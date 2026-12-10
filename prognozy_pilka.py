@@ -3424,6 +3424,11 @@ def uruchom(a, otworz=True):
                     continue
                 w["HomeTeam"], w["AwayTeam"] = idx[kh], idx[kg]
                 reszta.append((w["HomeTeam"], w["AwayTeam"]))
+                k = (kod, normalizuj(w["HomeTeam"]), normalizuj(w["AwayTeam"]))
+                if k not in juz:
+                    terminarz.append(w)
+                    juz.add(k)
+                    dodane += 1
             if kod not in PUCHARY and lista and len(reszta) < 0.8 * len(lista):
                 print(f"  {NAZWY.get(kod, kod)}: symulacja pominięta - niedopasowane nazwy: {', '.join(brak_[:8])}")
             if kod not in PUCHARY and len(reszta) >= 0.8 * len(lista) and reszta:
@@ -3436,11 +3441,6 @@ def uruchom(a, otworz=True):
                               f"faworyt do mistrza {lider[0]} {lider[5]}%")
                 except Exception as e:
                     print(f"  {NAZWY.get(kod, kod)}: symulacja sezonu - błąd ({e})")
-                k = (kod, normalizuj(w["HomeTeam"]), normalizuj(w["AwayTeam"]))
-                if k not in juz:
-                    terminarz.append(w)
-                    juz.add(k)
-                    dodane += 1
         if dodane:
             print(f"  Zapasowy terminarz: +{dodane} meczów")
         for kod in puchary:
