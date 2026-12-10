@@ -2427,6 +2427,11 @@ th{text-transform:none;font-size:12px;letter-spacing:0}
 .sptab td.pc span{display:inline-block;min-width:58px;padding:2px 6px;border-radius:6px;background:linear-gradient(90deg,var(--k) var(--w),transparent var(--w));}
 .sptab td.pc.g{--k:rgba(47,168,107,.45)}.sptab td.pc.b{--k:rgba(127,179,232,.4)}.sptab td.pc.r{--k:rgba(224,90,71,.45)}.sptab td.pc0{color:var(--mut)}
 .zsub{margin:4px 0 12px}
+.top3{background:var(--card);border:1px solid var(--lin);border-top:3px solid var(--amber);border-radius:14px;padding:12px 16px;margin:0 0 14px}
+.top3-h{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px}.top3-h h3{margin:0;font:700 20px var(--cond)}
+.top3-w{display:grid;grid-template-columns:26px minmax(150px,1.4fr) auto 76px;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--lin)}
+.top3-w:first-child{border-top:0}.top3-n{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--bg);border:1px solid var(--lin);font:700 13px var(--cond)}
+@media(max-width:700px){.top3-w{grid-template-columns:26px 1fr auto}.top3-w .ser-k{grid-column:2/-1}}
 .serw{display:grid;grid-template-columns:minmax(120px,1.3fr) 110px auto 70px;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--lin)}
 @media(max-width:700px){.serw{grid-template-columns:1fr auto;}.ser-k{grid-column:1/-1}}
 .ser-n b{display:block}.ser-n small,.ser-t small,.ser-w small{color:var(--mut);font-size:11px;display:block}.ser-t b{font:700 16px var(--cond)}
@@ -2697,8 +2702,8 @@ ${t.map(x=>`<tr>${wiersz(x)}</tr>`).join("")}
 ${TRYB!=="zaw"?`<button class="labbtn" style="margin-top:8px" data-liveopen="${mk}">&#x23F1;&#xFE0F; Kalkulator na żywo</button>
 <div class="lab${LIVEOTW.has(mk)?"":" panel-ukryty"}" data-live="${mk}">${LIVEOTW.has(mk)?liveHTML(m):""}</div>`:""}</div>`:""}</div>`}
 const sub=TRYB==="zaw"?`<div class="seg zsub"><button class="${ZSUB==="typy"?"on":""}" data-zsub="typy">Typy na zawodników</button><button class="${ZSUB==="serie"?"on":""}" data-zsub="serie">Serie zawodników</button></div>`:"";
-if(TRYB==="zaw"&&ZSUB==="serie"){lista.innerHTML=sub+serieHTML();return}
-lista.innerHTML=sub+(html?`<div class="zwbar"><button class="kbt sz" id="zwAll">&#9656; Zwiń wszystkie</button><button class="kbt sz" id="rozAll">&#9662; Rozwiń wszystkie</button></div>`:"")+(html||brakTxt())}
+if(TRYB==="zaw"&&ZSUB==="serie"){lista.innerHTML=top3HTML()+sub+serieHTML();return}
+lista.innerHTML=(TRYB==="zaw"?top3HTML():"")+sub+(html?`<div class="zwbar"><button class="kbt sz" id="zwAll">&#9656; Zwiń wszystkie</button><button class="kbt sz" id="rozAll">&#9662; Rozwiń wszystkie</button></div>`:"")+(html||brakTxt())}
 // ================= TYPY DNIA =================
 const TD_KAT={faule:["&#x1F9B5; Faule",13,"popełnia","wywalcza"],strzaly:["&#x1F3AF; Strzały",9,"oddaje","pozwala"],celne:["&#x1F945; Celne",11,"oddaje","pozwala"],rozne:["&#x1F6A9; Rożne",5,"ma","pozwala"]};
 let TDK="faule";
@@ -2786,6 +2791,18 @@ ${pc(r[5],"g")}${pc(r[6],"b")}${pc(r[7],"r")}</tr>`).join("")}</tbody></table></
 // ================= SERIE ZAWODNIKÓW =================
 const SER_ST={sh:["Strzały",5],sot:["Celne",6],fc:["Faule",8],fs:["Wywalczone",9],tk:["Odbiory",11],gol:["Gole",3],as:["Asysty",4]};
 const SER={st:"sh",od:6};let ZSUB="typy";
+// najlepsze serie od 3 (np. 3+ strzały, 3+ odbiory) - u góry zakładki Zawodnicy
+const TOP3_ST={sh:["Strzały",5],tk:["Odbiory",11],fc:["Faule",8],fs:["Wywalczone",9]};let TOP3="sh";
+function top3Lista(){const [,i]=TOP3_ST[TOP3],out=[];
+D.forEach(m=>{const Z=m.lab&&m.lab.zaw;if(!Z)return;if(DZIEN&&m.data!==DZIEN)return;if(liga.value&&m.liga!==liga.value)return;
+["H","A"].forEach(s_=>(Z[s_]||[]).forEach(([imie,rows])=>{const v=rows.slice(0,10).map(r=>r[i]),z=v.filter(x=>x!=null);if(z.length<6)return;
+const tr=z.filter(x=>x>=3).length;if(tr/z.length<.6)return;out.push({imie,druz:s_==="H"?m.h:m.g,m,v,tr,n:z.length,sr:sr(z)})}))});
+return out.sort((a,b)=>b.tr/b.n-a.tr/a.n||b.sr-a.sr).slice(0,8)}
+function top3HTML(){const L=top3Lista();
+return`<section class="top3"><div class="top3-h"><h3>&#x1F525; Najlepsze serie 3+</h3><div class="seg male" style="margin:0">${Object.entries(TOP3_ST).map(([k,[n]])=>`<button class="${k===TOP3?"on":""}" data-top3="${k}">${n}</button>`).join("")}</div></div>
+${L.length?`<div class="top3-l">${L.map((z,j)=>`<div class="top3-w"><span class="top3-n">${j+1}</span><div class="ser-n"><b>${z.imie}</b><small>${z.druz} &middot; ${z.m.h} &ndash; ${z.m.g}, ${dzienTxt(z.m.data)} ${z.m.godz}</small></div>
+<div class="ser-k">${z.v.map(x=>x==null?'<i class="b">&nbsp;</i>':`<i class="${x>=3?"t":""}">${x}</i>`).join("")}</div><div class="ser-w"><b>${z.tr}/${z.n}</b><small>3+ ${TOP3_ST[TOP3][0].toLowerCase()}</small></div></div>`).join("")}</div>`
+:`<p class="m">Brak zawodników z co najmniej 6 na 10 meczów z wynikiem 3+ w tej statystyce.</p>`}</section>`}
 function serieLista(){const out=[],[,i]=SER_ST[SER.st];
 D.forEach(m=>{const Z=m.lab&&m.lab.zaw;if(!Z)return;if(DZIEN&&m.data!==DZIEN)return;if(liga.value&&m.liga!==liga.value)return;
 const gr=[];["H","A"].forEach(s=>(Z[s]||[]).forEach(([imie,rows])=>{const v=rows.slice(0,10).map(r=>r[i]);const z=v.filter(x=>x!=null);if(z.length<6)return;
@@ -2806,7 +2823,8 @@ if(t==="liga"){AN.liga=v;AN.mk="";AN.lin=null}else if(t==="mk"){AN.mk=v;AN.lin=n
 else if(t==="kier")AN.kier=v;else if(t==="n"){AN.n=+v;AN.lin=null}else if(t==="minus")AN.lin=Math.max(.5,AN.lin-1);else if(t==="plus")AN.lin+=1;an.innerHTML=anHTML();return}
 const c=e.target.closest("[data-spl]");if(c){SPL=c.dataset.spl;spec.innerHTML=specHTML();return}
 const d=e.target.closest("[data-ser]");if(d){SER[d.dataset.ser]=d.dataset.ser==="od"?+d.dataset.v:d.dataset.v;rys();return}
-const z=e.target.closest("[data-zsub]");if(z){ZSUB=z.dataset.zsub;rys();return}});
+const z=e.target.closest("[data-zsub]");if(z){ZSUB=z.dataset.zsub;rys();return}
+const t3=e.target.closest("[data-top3]");if(t3){TOP3=t3.dataset.top3;const el=document.querySelector(".top3");if(el)el.outerHTML=top3HTML();return}});
 const STAN=__STAN__;
 // zakładki
 const PANELE={mecze:["lista"],zaw:["lista"],vb:["vb"],gen:["gen"],stan:["stan"],td:["td"],an:["an"],spec:["spec"]};
