@@ -304,6 +304,9 @@ def terminarz_pucharu(laduj_tekst, slug, kod):
 # ---------- dopasowanie nazw drużyn (puchary) ----------
 ALIASY = {
     "espanyol barcelona": "espanol", "rcd espanyol": "espanol", "espanyol": "espanol",
+    "espanyol de barcelona": "espanol", "r racing": "santander", "racing santander": "santander",
+    "deportivo la coruna": "la coruna", "deportivo": "la coruna", "havre athletic": "le havre", "le havre": "le havre",
+    "stade brestois 29": "brest", "stade brestois": "brest",
     "manchester city": "man city", "manchester united": "man united", "manchester utd": "man united",
     "paris saint germain": "paris sg", "psg": "paris sg",
     "bayern munchen": "bayern munich", "bayern": "bayern munich",
