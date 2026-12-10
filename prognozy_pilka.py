@@ -2366,13 +2366,24 @@ th{text-transform:none;font-size:12px;letter-spacing:0}
 .panel-ukryty{display:none!important}
 .nowe{padding:4px 0 24px}.tdhead h2{font:700 26px var(--cond);margin:8px 0 4px}.tdhead p{margin:0 0 12px}
 .tdseg button small{opacity:.7;margin-left:4px}
-.tdk{background:var(--card);border:1px solid var(--lin);border-radius:14px;padding:14px 16px;margin:0 0 12px}
-.tdtop{display:flex;align-items:center;gap:10px;font-size:12px}.tdn{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--amber);color:#0E1A2B;font:700 13px var(--cond)}
-.tdmecz{font:700 20px var(--cond);margin:6px 0 10px}
-.tdtyp{display:flex;justify-content:space-between;align-items:center;gap:12px;border:1px solid var(--lin);border-radius:10px;padding:10px 12px}
-.tdtyp small{display:block;color:var(--mut);font-size:11px}.tdtyp>div>b{font-size:16px}
-.tdp{text-align:right;background:rgba(242,179,61,.16);border-radius:10px;padding:6px 10px;min-width:96px}.tdp b{font:700 22px var(--cond)}.tdp.hi{background:#2FA86B;color:#fff}.tdp.hi small{color:rgba(255,255,255,.85)}
-.tdul{margin:10px 0 0;padding-left:18px;font-size:14px;line-height:1.55}.tdul li{margin:2px 0}
+.tdlista{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:14px}
+.tdk{background:var(--card);border:1px solid var(--lin);border-radius:16px;padding:16px 18px;display:flex;flex-direction:column;gap:10px}
+.tdtop{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--mut)}.tdliga{font-weight:600}.tdczas{margin-left:auto;font:600 13px var(--cond);color:var(--txt);background:var(--bg);border:1px solid var(--lin);border-radius:999px;padding:2px 10px}
+.tdn{display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--amber);color:#0E1A2B;font:700 14px var(--cond)}
+.tdmecz{font:700 24px/1.15 var(--cond)}.tdmecz span{color:var(--mut);font-weight:400;margin:0 2px}
+.tdtyp{display:flex;justify-content:space-between;align-items:stretch;gap:12px;background:var(--bg);border:1px solid var(--lin);border-left:4px solid var(--amber);border-radius:12px;padding:10px 12px}
+.tdtyp-l{display:flex;flex-direction:column;justify-content:center;gap:2px}.tdtyp-l small{color:var(--mut);font-size:11px;letter-spacing:.04em}.tdtyp-l>b{font:700 19px/1.2 var(--cond)}
+.tdocz{font-size:13px;color:var(--mut)}.tdocz b{color:var(--txt)}
+.tdp{display:flex;flex-direction:column;justify-content:center;align-items:center;min-width:92px;border-radius:10px;padding:6px 10px;background:rgba(242,179,61,.18)}
+.tdp b{font:700 28px/1 var(--cond)}.tdp small{font-size:11px;color:var(--mut);text-align:center;margin-top:3px}
+.tdp.hi{background:#2FA86B;color:#fff}.tdp.hi small{color:rgba(255,255,255,.85)}.tdp.mid{background:rgba(47,168,107,.22)}
+.tdst{width:100%;border-collapse:collapse;font-size:14px}.tdst th{font:600 11px var(--sans,system-ui);color:var(--mut);text-align:right;padding:0 6px 6px}.tdst th:first-child{text-align:left}
+.tdst td{padding:8px 6px;border-top:1px solid var(--lin);text-align:right;font:600 17px var(--cond)}.tdst td:first-child{text-align:left;font:600 15px var(--sans,system-ui)}
+.tdst td:first-child small{display:block;font-size:11px;font-weight:400;color:var(--mut)}.tdst tr.gl td:first-child{color:var(--amber)}
+.tdpill{position:relative;display:inline-flex;align-items:center;justify-content:flex-end;width:84px;height:24px;border-radius:999px;background:rgba(127,127,127,.18);overflow:hidden}
+.tdpill i{position:absolute;left:0;top:0;bottom:0;border-radius:999px}.tdpill b{position:relative;padding-right:9px;font:700 14px var(--cond)}
+.tdpill.hi i{background:rgba(47,168,107,.75)}.tdpill.mid i{background:rgba(242,179,61,.55)}.tdpill.lo i{background:rgba(224,90,71,.45)}
+.tdfoot{margin:0;font-size:12px;color:var(--mut)}
 .anbox{background:var(--card);border:1px solid var(--lin);border-radius:14px;padding:12px 14px;margin-bottom:14px}
 .anlab{font:700 12px var(--cond);letter-spacing:.04em;color:var(--mut);margin:8px 0 6px}
 .anmecze{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px;margin-bottom:6px}
@@ -2400,10 +2411,21 @@ th{text-transform:none;font-size:12px;letter-spacing:0}
 .anmid p{margin:6px 0}.anmid .m{color:rgba(255,255,255,.8)}
 .anmid-st{display:grid;grid-template-columns:1fr 1fr;border-top:1px solid rgba(255,255,255,.2);margin-top:10px;padding-top:10px}.anmid-st b{display:block;font:700 24px var(--cond)}.anmid-st small{font:400 11px var(--sans,system-ui)}
 .anocena{display:inline-block;margin-top:10px;background:rgba(255,255,255,.15);border-radius:6px;padding:4px 10px;font:700 12px var(--cond)}
-.spgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin:12px 0}
-.spbox{background:var(--card);border:1px solid var(--lin);border-radius:14px;padding:12px}.spbox-t{font:700 13px var(--cond);color:var(--mut);margin-bottom:8px}
-.spbox-r{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;text-align:center}.spbox-r b{display:block;font:700 24px var(--cond)}.spbox-r b.hi{color:#2FA86B}.spbox-r span{display:block;font-size:13px;font-weight:600}.spbox-r small{color:var(--mut);font-size:11px}
-.sptab td,.sptab th{font:600 14px var(--sans,system-ui)}.sptab td:first-child{font-weight:700}.sptab tr.spz td{background:rgba(224,90,71,.12)}.sptab tr.spm td{background:rgba(47,168,107,.14)}
+.spgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;margin:12px 0 6px}
+.spbox{background:var(--card);border:1px solid var(--lin);border-radius:14px;padding:12px 14px;border-top:3px solid var(--k,#2FA86B)}.spbox.g{--k:#2FA86B}.spbox.b{--k:#7FB3E8}.spbox.r{--k:#E05A47}
+.spbox-t{font:700 15px var(--cond);margin-bottom:6px}
+.spr{display:grid;grid-template-columns:minmax(90px,1fr) 1fr 56px 36px;align-items:center;gap:8px;padding:5px 0;font-size:14px}
+.spr-n{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.spr-b{height:8px;border-radius:99px;background:rgba(127,127,127,.2);overflow:hidden}.spr-b i{display:block;height:100%;background:var(--k)}
+.spr b{font:700 16px var(--cond);text-align:right}.spr small{color:var(--mut);font-size:11px;text-align:right}
+.spwrap{overflow-x:auto;background:var(--card);border:1px solid var(--lin);border-radius:14px}
+.sptab{width:100%;border-collapse:collapse;font-size:14px;min-width:620px}
+.sptab th{font:600 11px var(--sans,system-ui);color:var(--mut);text-align:right;padding:10px 10px 8px;border-bottom:1px solid var(--lin);position:sticky;top:0;background:var(--card)}
+.sptab th:first-child,.sptab td:first-child{text-align:left}
+.sptab td{padding:7px 10px;text-align:right;border-bottom:1px solid var(--lin);font:500 15px var(--cond)}.sptab td:first-child{font:600 14px var(--sans,system-ui);white-space:nowrap}
+.sptab tr:last-child td{border-bottom:0}.spm{display:inline-block;width:22px;color:var(--mut);font-weight:500}
+.sptab tr.spt td:first-child{box-shadow:inset 3px 0 0 #7FB3E8}.sptab tr.spz td:first-child{box-shadow:inset 3px 0 0 #E05A47}.sptab tr.spz{background:rgba(224,90,71,.07)}
+.sptab td.pc span{display:inline-block;min-width:58px;padding:2px 6px;border-radius:6px;background:linear-gradient(90deg,var(--k) var(--w),transparent var(--w));}
+.sptab td.pc.g{--k:rgba(47,168,107,.45)}.sptab td.pc.b{--k:rgba(127,179,232,.4)}.sptab td.pc.r{--k:rgba(224,90,71,.45)}.sptab td.pc0{color:var(--mut)}
 .zsub{margin:4px 0 12px}
 .serw{display:grid;grid-template-columns:minmax(120px,1.3fr) 110px auto 70px;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--lin)}
 @media(max-width:700px){.serw{grid-template-columns:1fr auto;}.ser-k{grid-column:1/-1}}
@@ -2678,7 +2700,7 @@ const sub=TRYB==="zaw"?`<div class="seg zsub"><button class="${ZSUB==="typy"?"on
 if(TRYB==="zaw"&&ZSUB==="serie"){lista.innerHTML=sub+serieHTML();return}
 lista.innerHTML=sub+(html?`<div class="zwbar"><button class="kbt sz" id="zwAll">&#9656; Zwiń wszystkie</button><button class="kbt sz" id="rozAll">&#9662; Rozwiń wszystkie</button></div>`:"")+(html||brakTxt())}
 // ================= TYPY DNIA =================
-const TD_KAT={faule:["Faule",13,"robi","wywalcza"],strzaly:["Strzały",9,"oddaje","pozwala"],celne:["Celne strzały",11,"oddaje","pozwala"],rozne:["Rzuty rożne",5,"ma","pozwala"]};
+const TD_KAT={faule:["&#x1F9B5; Faule",13,"popełnia","wywalcza"],strzaly:["&#x1F3AF; Strzały",9,"oddaje","pozwala"],celne:["&#x1F945; Celne",11,"oddaje","pozwala"],rozne:["&#x1F6A9; Rożne",5,"ma","pozwala"]};
 let TDK="faule";
 const tdKat=t=>t.kat==="zaw"?null:/celne/i.test(t.typ)?"celne":TD_KAT[t.rk]?t.rk:null;
 const fmt1=x=>x==null?"–":x.toFixed(1).replace(".",",");
@@ -2686,25 +2708,30 @@ const dzienTxt=d=>{const [dd,mm,rr]=d.split("/"),dt=new Date(+rr,+mm-1,+dd),dz=n
 return r===0?"dziś":r===1?"jutro":`${dd}.${mm}`};
 function tdLista(k){const out=[];D.forEach(m=>{if(!m.lab)return;const naj=m.typy.filter(t=>tdKat(t)===k&&t.p>=65).sort((a,b)=>b.p-a.p)[0];if(naj)out.push([m,naj])});
 return out.sort((a,b)=>b[1].p-a[1].p).slice(0,5)}
-function tdUzas(m,t,k){const [nazwa,i,cz1,cz2]=TD_KAT[k],L=+(/(powyżej|poniżej) ([0-9.]+)/.exec(t.typ)||[0,0,0])[2],pow=/powyżej/.test(t.typ);
+function tdDane(m,t,k){const [,i,cz1,cz2]=TD_KAT[k],L=+(/(powyżej|poniżej) ([0-9.]+)/.exec(t.typ)||[0,0,0])[2],pow=/powyżej/.test(t.typ);
 const kto=t.typ.startsWith(m.h+":")?"H":t.typ.startsWith(m.g+":")?"A":"M";
 const R={H:m.lab.hh.slice(0,20),A:m.lab.ha.slice(0,20)},sr_=(rows,c)=>sr(rows.map(r=>r[c]).filter(v=>v!=null));
-const lam=(m.lab.lam||{})[k],w=[];
-[["H",m.h],["A",m.g]].forEach(([s,n])=>{const a=sr_(R[s],i),b=sr_(R[s],i+1);if(a!=null)w.push(`<b>${n}</b>: ${cz1} ${fmt1(a)}, ${cz2} ${fmt1(b)} na mecz`)});
-if(lam)w.push(`Oczekiwane: ${kto==="M"?`<b>${fmt1(lam[0]+lam[1])}</b> w meczu`:`<b>${fmt1(lam[kto==="H"?0:1])}</b> (${kto==="H"?m.h:m.g}), cały mecz ${fmt1(lam[0]+lam[1])}`}`);
-const ok=v=>pow?v>L:v<L,ile=(rows,f)=>{const v=rows.map(f).filter(x=>x!=null&&!isNaN(x));return`${v.filter(ok).length}/${v.length}`};
-if(kto==="M")w.push(`Mecze ${m.h}: ${pow?"powyżej":"poniżej"} ${L} w ${ile(R.H,r=>r[i]==null||r[i+1]==null?null:r[i]+r[i+1])}, mecze ${m.g}: ${ile(R.A,r=>r[i]==null||r[i+1]==null?null:r[i]+r[i+1])}`);
-else{const ja=kto==="H"?"H":"A",on=kto==="H"?"A":"H",nj=kto==="H"?m.h:m.g,no=kto==="H"?m.g:m.h;
-w.push(`${nj}: ${pow?"powyżej":"poniżej"} ${L} w ${ile(R[ja],r=>r[i])} meczów, rywale ${no} w ${ile(R[on],r=>r[i+1])}`)}
-if(m.sedzia&&k==="faule")w.push(`Sędzia: ${m.sedzia}`);
-return w}
+const ok=v=>pow?v>L:v<L,ile=(rows,f)=>{const v=rows.map(f).filter(x=>x!=null&&!isNaN(x));return[v.filter(ok).length,v.length]};
+const wier=[["H",m.h],["A",m.g]].map(([s_,n])=>{const inna=s_==="H"?"A":"H";
+const traf=kto==="M"?ile(R[s_],r=>r[i]==null||r[i+1]==null?null:r[i]+r[i+1]):kto===s_?ile(R[s_],r=>r[i]):ile(R[s_],r=>r[i+1]);
+return{n,s:s_,a:sr_(R[s_],i),b:sr_(R[s_],i+1),traf,glowna:kto===s_}});
+const lam=(m.lab.lam||{})[k];const ocz=lam?(kto==="M"?lam[0]+lam[1]:lam[kto==="H"?0:1]):null;
+const opisTraf=kto==="M"?`mecze ${pow?"powyżej":"poniżej"} ${L}`:`${pow?"powyżej":"poniżej"} ${L}`;
+return{cz1,cz2,L,pow,kto,wier,ocz,opisTraf}}
+function tdKarta(m,t,k,j){const d=tdDane(m,t,k);
+const pill=([a,b])=>{const q=b?a/b:0;return`<span class="tdpill ${q>=.8?"hi":q>=.6?"mid":"lo"}"><i style="width:${q*100}%"></i><b>${a}/${b}</b></span>`};
+return`<article class="tdk"><div class="tdtop"><span class="tdn">${j+1}</span><span class="tdliga">${m.liga}</span><span class="tdczas">${dzienTxt(m.data)} &middot; ${m.godz}</span></div>
+<div class="tdmecz">${m.h} <span>&ndash;</span> ${m.g}</div>
+<div class="tdtyp"><div class="tdtyp-l"><small>Typ</small><b>${t.typ}</b>${d.ocz!=null?`<span class="tdocz">model oczekuje <b>${fmt1(d.ocz)}</b></span>`:""}</div>
+<div class="tdp ${t.p>=80?"hi":t.p>=70?"mid":""}"><b>${t.p.toFixed(0)}%</b><small>uczciwy ${t.kurs.toFixed(2)}${t.rynek?`<br>rynek ${t.rynek.toFixed(2)}`:""}</small></div></div>
+<table class="tdst"><thead><tr><th></th><th>${d.cz1}</th><th>${d.cz2}</th><th>${d.kto==="M"?d.opisTraf:"linia weszła"}</th></tr></thead><tbody>
+${d.wier.map(w=>`<tr class="${w.glowna?"gl":""}"><td>${w.n}${d.kto!=="M"&&!w.glowna?'<small>rywale</small>':""}</td><td>${fmt1(w.a)}</td><td>${fmt1(w.b)}</td><td>${pill(w.traf)}</td></tr>`).join("")}</tbody></table>
+<p class="tdfoot">średnio na mecz, ostatnie ${Math.min(20,Math.max(m.lab.hh.length,m.lab.ha.length))} meczów${d.kto!=="M"?` &middot; przy rywalach: ile pozwalali ich przeciwnikom`:""}</p></article>`}
 function tdHTML(){const ile=Object.fromEntries(Object.keys(TD_KAT).map(k=>[k,tdLista(k).length]));
 const L=tdLista(TDK);
 return`<div class="tdhead"><h2>Typy dnia</h2><p class="m">Najmocniejsze typy modelu na najbliższe dni, z uzasadnieniem ze statystyk obu drużyn. Najwyżej jeden typ na mecz.</p></div>
 <div class="seg tdseg">${Object.entries(TD_KAT).map(([k,[n]])=>`<button class="${k===TDK?"on":""}" data-tdk="${k}">${n} <small>${ile[k]}</small></button>`).join("")}</div>
-${L.length?L.map(([m,t],j)=>`<div class="tdk"><div class="tdtop"><span class="tdn">${j+1}</span><span class="m">${m.liga} &middot; ${dzienTxt(m.data)}, ${m.godz}</span></div>
-<div class="tdmecz">${m.h} &ndash; ${m.g}</div><div class="tdtyp"><div><small>TYP</small><b>${t.typ}</b></div><div class="tdp ${t.p>=75?"hi":""}"><b>${t.p.toFixed(0)}%</b><small>uczciwy ${t.kurs.toFixed(2)}${t.rynek?` &middot; rynek ${t.rynek.toFixed(2)}`:""}</small></div></div>
-<ul class="tdul">${tdUzas(m,t,TDK).map(x=>`<li>${x}</li>`).join("")}</ul></div>`).join(""):'<p class="m">Brak typów w tej kategorii na najbliższe dni.</p>'}`}
+<div class="tdlista">${L.length?L.map(([m,t],j)=>tdKarta(m,t,TDK,j)).join(""):'<p class="m">Brak typów w tej kategorii na najbliższe dni.</p>'}</div>`}
 // ================= STATYSTYKI (analiza meczu) =================
 const AN_ST={gole:["Gole",3,"Strzelone","Stracone"],rozne:["Rzuty rożne",5,"Własne","Rywali"],strzaly:["Strzały",9,"Oddane","Rywali"],celne:["Strzały celne",11,"Oddane","Rywali"],faule:["Faule",13,"Popełnione","Wywalczone"],kartki:["Kartki",7,"Własne","Rywali"]};
 const AN={liga:"",mk:"",st:"gole",tryb:"mecz",kier:">",lin:null,n:10};
@@ -2747,13 +2774,15 @@ return`<div class="tdhead"><h2>Statystyki zespołów</h2><p class="m">Wybierz me
 let SPL="";
 function specHTML(){const K=Object.keys(SPEC);if(!K.length)return'<p class="m">Brak danych do symulacji sezonu.</p>';if(!SPEC[SPL])SPL=K[0];const S=SPEC[SPL];
 const top=(c,n)=>S.tab.slice().sort((a,b)=>b[c]-a[c]).slice(0,n).filter(r=>r[c]>0);
-const box=(tyt,c)=>`<div class="spbox"><div class="spbox-t">${tyt}</div><div class="spbox-r">${top(c,3).map(r=>`<div><b class="${r[c]>=50?"hi":""}">${fmt1(r[c])}%</b><span>${r[0]}</span><small>uczciwy ${(100/r[c]).toFixed(2)}</small></div>`).join("")||'<p class="m">&ndash;</p>'}</div></div>`;
+const box=(tyt,c,kl)=>`<div class="spbox ${kl}"><div class="spbox-t">${tyt}</div>${top(c,3).map(r=>`<div class="spr"><span class="spr-n">${r[0]}</span><span class="spr-b"><i style="width:${r[c]}%"></i></span><b>${fmt1(r[c])}%</b><small>${(100/r[c]).toFixed(2)}</small></div>`).join("")||'<p class="m">&ndash;</p>'}</div>`;
+const pc=(v,kl)=>v?`<td class="pc ${kl}"><span style="--w:${Math.min(100,v)}%">${fmt1(v)}%</span></td>`:'<td class="pc0">&ndash;</td>';
 return`<div class="tdhead"><h2>Zakłady specjalne</h2><p class="m">Mistrz, top 4 i spadek: ${S.sym.toLocaleString("pl")} symulacji pozostałych ${S.pozostalo} meczów sezonu modelem Poissona.</p></div>
 <div class="seg">${K.map(k=>`<button class="${k===SPL?"on":""}" data-spl="${k}">${SPEC[k].liga}</button>`).join("")}</div>
-<div class="spgrid">${box("Mistrz",5)}${box("Top 4",6)}${box(`Spadek (${S.spadek} ${S.spadek===1?"miejsce":"miejsca"})`,7)}</div>
-<div class="tz"><table class="sptab"><thead><tr><th>Drużyna</th><th>M</th><th>Pkt</th><th>+/-</th><th>Pkt na koniec</th><th>Mistrz</th><th>Top 4</th><th>Spadek</th></tr></thead><tbody>
-${S.tab.map((r,j)=>`<tr${j>=S.tab.length-S.spadek?' class="spz"':j===0?' class="spm"':""}><td>${j+1}. ${r[0]}</td><td>${r[2]}</td><td><b>${r[1]}</b></td><td>${r[3]>0?"+":""}${r[3]}</td><td>${fmt1(r[4])}</td>
-<td>${r[5]?fmt1(r[5])+"%":"&ndash;"}</td><td>${r[6]?fmt1(r[6])+"%":"&ndash;"}</td><td>${r[7]?fmt1(r[7])+"%":"&ndash;"}</td></tr>`).join("")}</tbody></table></div>`}
+<div class="spgrid">${box("&#x1F3C6; Mistrz",5,"g")}${box("&#x2B50; Top 4",6,"b")}${box(`&#x2B07;&#xFE0F; Spadek (${S.spadek} ${S.spadek===1?"miejsce":"miejsca"})`,7,"r")}</div>
+<p class="m" style="margin:0 0 8px">Mała liczba po prawej to uczciwy kurs (bez marży bukmachera).</p>
+<div class="spwrap"><table class="sptab"><thead><tr><th>Drużyna</th><th>M</th><th>Pkt</th><th>+/-</th><th>Pkt na koniec</th><th>Mistrz</th><th>Top 4</th><th>Spadek</th></tr></thead><tbody>
+${S.tab.map((r,j)=>`<tr class="${j>=S.tab.length-S.spadek?"spz":j<4?"spt":""}"><td><span class="spm">${j+1}</span>${r[0]}</td><td>${r[2]}</td><td><b>${r[1]}</b></td><td>${r[3]>0?"+":""}${r[3]}</td><td>${fmt1(r[4])}</td>
+${pc(r[5],"g")}${pc(r[6],"b")}${pc(r[7],"r")}</tr>`).join("")}</tbody></table></div>`}
 // ================= SERIE ZAWODNIKÓW =================
 const SER_ST={sh:["Strzały",5],sot:["Celne",6],fc:["Faule",8],fs:["Wywalczone",9],tk:["Odbiory",11],gol:["Gole",3],as:["Asysty",4]};
 const SER={st:"sh",od:6};let ZSUB="typy";
