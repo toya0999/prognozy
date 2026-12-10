@@ -223,6 +223,15 @@ def symuluj_sezon(kod, liga, mecze, pozostale, n=5000):
             return c
         rozklady.append((h, a, kum(lh), kum(la)))
     druz = list(tab)
+    zostalo = {}
+    for h, a, _, _ in rozklady:
+        zostalo[h] = zostalo.get(h, 0) + 1
+        zostalo[a] = zostalo.get(a, 0) + 1
+    max_mecze = 2 * (len(druz) - 1)
+    zle = [d for d in druz if tab[d][1] + zostalo.get(d, 0) > max_mecze + 1]
+    if zle:
+        print(f"  {NAZWY.get(kod, kod)}: symulacja pominięta - terminarz się nie zgadza ({', '.join(zle[:3])})")
+        return None
     ile = {d: [0, 0, 0, 0.0] for d in druz}             # mistrz, top4, spadek, suma punktów
     spad = SPADEK.get(kod, 3)
     rnd = random.Random(7)
@@ -294,6 +303,7 @@ def terminarz_pucharu(laduj_tekst, slug, kod):
 
 # ---------- dopasowanie nazw drużyn (puchary) ----------
 ALIASY = {
+    "espanyol barcelona": "espanol", "rcd espanyol": "espanol", "espanyol": "espanol",
     "manchester city": "man city", "manchester united": "man united", "manchester utd": "man united",
     "paris saint germain": "paris sg", "psg": "paris sg",
     "bayern munchen": "bayern munich", "bayern": "bayern munich",
@@ -3334,8 +3344,29 @@ def uruchom(a, otworz=True):
             except Exception:
                 continue
             reszta = []
+            # jedna drużyna z bazy = jedna nazwa z terminarza (np. "Espanyol Barcelona" nie może stać się "Barcelona")
+            mapa, grupy = {}, {}
+            for nz in {x for w in lista for x in (w["HomeTeam"], w["AwayTeam"])}:
+                k_ = znajdz(nz, idx)
+                if k_:
+                    mapa[nz] = k_
+                    grupy.setdefault(k_, []).append(nz)
+            import difflib
+            for k_, nazwy in grupy.items():
+                if len(nazwy) > 1:
+                    najl = max(nazwy, key=lambda x: difflib.SequenceMatcher(None, normalizuj(x), k_).ratio())
+                    for x in nazwy:
+                        if x != najl:
+                            mapa.pop(x, None)
+            zajete = set(mapa.values())
+            reszta_idx = {k_: v_ for k_, v_ in idx.items() if k_ not in zajete}
+            for nz in {x for w in lista for x in (w["HomeTeam"], w["AwayTeam"])} - set(mapa):
+                k_ = znajdz(nz, reszta_idx) if reszta_idx else None
+                if k_:                                   # druga próba bez już zajętych drużyn
+                    mapa[nz] = k_
+                    reszta_idx.pop(k_, None)
             for w in lista:
-                kh, kg = znajdz(w["HomeTeam"], idx), znajdz(w["AwayTeam"], idx)
+                kh, kg = mapa.get(w["HomeTeam"]), mapa.get(w["AwayTeam"])
                 if not kh or not kg:
                     continue
                 w["HomeTeam"], w["AwayTeam"] = idx[kh], idx[kg]
