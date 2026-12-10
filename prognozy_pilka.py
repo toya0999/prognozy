@@ -2429,7 +2429,8 @@ th{text-transform:none;font-size:12px;letter-spacing:0}
 .zsub{margin:4px 0 12px}
 .top3{background:var(--card);border:1px solid var(--lin);border-top:3px solid var(--amber);border-radius:14px;padding:12px 16px;margin:0 0 14px}
 .top3-h{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px}.top3-h h3{margin:0;font:700 20px var(--cond)}
-.top3-w{display:grid;grid-template-columns:26px minmax(150px,1.4fr) auto 76px;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--lin)}
+.top3-pr{display:inline-block;font:700 13px var(--cond);background:var(--amber);color:#0E1A2B;border-radius:6px;padding:1px 6px;margin-right:6px;vertical-align:2px}
+.top3-w{display:grid;grid-template-columns:26px minmax(150px,1.4fr) auto 110px;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--lin)}
 .top3-w:first-child{border-top:0}.top3-n{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--bg);border:1px solid var(--lin);font:700 13px var(--cond)}
 @media(max-width:700px){.top3-w{grid-template-columns:26px 1fr auto}.top3-w .ser-k{grid-column:2/-1}}
 .serw{display:grid;grid-template-columns:minmax(120px,1.3fr) 110px auto 70px;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--lin)}
@@ -2796,12 +2797,13 @@ const TOP3_ST={sh:["Strzały",5],tk:["Odbiory",11],fc:["Faule",8],fs:["Wywalczon
 function top3Lista(){const [,i]=TOP3_ST[TOP3],out=[];
 D.forEach(m=>{const Z=m.lab&&m.lab.zaw;if(!Z)return;if(DZIEN&&m.data!==DZIEN)return;if(liga.value&&m.liga!==liga.value)return;
 ["H","A"].forEach(s_=>(Z[s_]||[]).forEach(([imie,rows])=>{const v=rows.slice(0,10).map(r=>r[i]),z=v.filter(x=>x!=null);if(z.length<6)return;
-const tr=z.filter(x=>x>=3).length;if(tr/z.length<.6)return;out.push({imie,druz:s_==="H"?m.h:m.g,m,v,tr,n:z.length,sr:sr(z)})}))});
-return out.sort((a,b)=>b.tr/b.n-a.tr/a.n||b.sr-a.sr).slice(0,8)}
+let best=null;for(let pr=3;pr<=8;pr++){const tr=z.filter(x=>x>=pr).length;if(tr/z.length>=.6)best=[pr,tr]}   // najwyższa linia z serią
+if(!best)return;out.push({imie,druz:s_==="H"?m.h:m.g,m,v,pr:best[0],tr:best[1],n:z.length,sr:sr(z)})}))});
+return out.sort((a,b)=>b.pr-a.pr||b.tr/b.n-a.tr/a.n||b.sr-a.sr).slice(0,10)}
 function top3HTML(){const L=top3Lista();
-return`<section class="top3"><div class="top3-h"><h3>&#x1F525; Najlepsze serie 3+</h3><div class="seg male" style="margin:0">${Object.entries(TOP3_ST).map(([k,[n]])=>`<button class="${k===TOP3?"on":""}" data-top3="${k}">${n}</button>`).join("")}</div></div>
+return`<section class="top3"><div class="top3-h"><h3>&#x1F525; Najlepsze serie od 3+</h3><div class="seg male" style="margin:0">${Object.entries(TOP3_ST).map(([k,[n]])=>`<button class="${k===TOP3?"on":""}" data-top3="${k}">${n}</button>`).join("")}</div></div>
 ${L.length?`<div class="top3-l">${L.map((z,j)=>`<div class="top3-w"><span class="top3-n">${j+1}</span><div class="ser-n"><b>${z.imie}</b><small>${z.druz} &middot; ${z.m.h} &ndash; ${z.m.g}, ${dzienTxt(z.m.data)} ${z.m.godz}</small></div>
-<div class="ser-k">${z.v.map(x=>x==null?'<i class="b">&nbsp;</i>':`<i class="${x>=3?"t":""}">${x}</i>`).join("")}</div><div class="ser-w"><b>${z.tr}/${z.n}</b><small>3+ ${TOP3_ST[TOP3][0].toLowerCase()}</small></div></div>`).join("")}</div>`
+<div class="ser-k">${z.v.map(x=>x==null?'<i class="b">&nbsp;</i>':`<i class="${x>=z.pr?"t":""}">${x}</i>`).join("")}</div><div class="ser-w"><span class="top3-pr">${z.pr}+</span><b>${z.tr}/${z.n}</b><small>${TOP3_ST[TOP3][0].toLowerCase()}</small></div></div>`).join("")}</div>`
 :`<p class="m">Brak zawodników z co najmniej 6 na 10 meczów z wynikiem 3+ w tej statystyce.</p>`}</section>`}
 function serieLista(){const out=[],[,i]=SER_ST[SER.st];
 D.forEach(m=>{const Z=m.lab&&m.lab.zaw;if(!Z)return;if(DZIEN&&m.data!==DZIEN)return;if(liga.value&&m.liga!==liga.value)return;
