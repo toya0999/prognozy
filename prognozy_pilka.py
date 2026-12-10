@@ -227,7 +227,7 @@ def symuluj_sezon(kod, liga, mecze, pozostale, n=5000):
     for h, a, _, _ in rozklady:
         zostalo[h] = zostalo.get(h, 0) + 1
         zostalo[a] = zostalo.get(a, 0) + 1
-    max_mecze = 2 * (len(druz) - 1)
+    max_mecze = {"SC0": 38}.get(kod, 2 * (len(druz) - 1))
     zle = [d for d in druz if tab[d][1] + zostalo.get(d, 0) > max_mecze + 1]
     if zle:
         print(f"  {NAZWY.get(kod, kod)}: symulacja pominięta - terminarz się nie zgadza ({', '.join(zle[:3])})")
@@ -3365,12 +3365,15 @@ def uruchom(a, otworz=True):
                 if k_:                                   # druga próba bez już zajętych drużyn
                     mapa[nz] = k_
                     reszta_idx.pop(k_, None)
+            brak_ = sorted({x for w in lista for x in (w["HomeTeam"], w["AwayTeam"])} - set(mapa))
             for w in lista:
                 kh, kg = mapa.get(w["HomeTeam"]), mapa.get(w["AwayTeam"])
                 if not kh or not kg:
                     continue
                 w["HomeTeam"], w["AwayTeam"] = idx[kh], idx[kg]
                 reszta.append((w["HomeTeam"], w["AwayTeam"]))
+            if kod not in PUCHARY and lista and len(reszta) < 0.8 * len(lista):
+                print(f"  {NAZWY.get(kod, kod)}: symulacja pominięta - niedopasowane nazwy: {', '.join(brak_[:8])}")
             if kod not in PUCHARY and len(reszta) >= 0.8 * len(lista) and reszta:
                 try:
                     sym = symuluj_sezon(kod, modele[kod], surowe[kod], reszta)
