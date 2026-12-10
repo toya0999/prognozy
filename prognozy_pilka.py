@@ -99,7 +99,7 @@ def data_meczu(w):
     return datetime(1900, 1, 1)
 
 
-KOLUMNY = {"rozne": ("HC", "AC"), "strzaly": ("HS", "AS"), "celne": ("HST", "AST"),
+KOLUMNY = {"rozne": ("HC", "AC"), "strzaly": ("HS", "AS"), "celne": ("HST", "AST"), "faule": ("HF", "AF"),
            "kartki": (("HY", "HR"), ("AY", "AR")), "gole": ("FTHG", "FTAG")}
 
 
@@ -181,6 +181,81 @@ def terminarz_espn(slug, kod, dni):
             out.append({"Div": kod, "Date": lok.strftime("%d/%m/%Y"), "Time": lok.strftime("%H:%M"),
                         "HomeTeam": c["home"], "AwayTeam": c["away"]})
     return out
+
+
+SPECJALNE = {}
+SPADEK = {"E0": 3, "E1": 3, "SP1": 3, "I1": 3, "D1": 2, "F1": 2, "N1": 2, "P1": 2, "T1": 3, "SC0": 1}
+
+
+def symuluj_sezon(kod, liga, mecze, pozostale, n=5000):
+    """Symulacja reszty sezonu (model Poissona dla każdego meczu): szanse na mistrza, top 4 i spadek."""
+    import bisect
+    import random
+    dzis = date.today()
+    start = date(dzis.year if dzis.month >= 7 else dzis.year - 1, 7, 1)
+    tab = {}
+    for w, _ in mecze:
+        if data_meczu(w).date() < start:
+            continue
+        gh, ga = num(w, "FTHG"), num(w, "FTAG")
+        if gh is None or ga is None:
+            continue
+        for d, gz, gs in ((w["HomeTeam"].strip(), gh, ga), (w["AwayTeam"].strip(), ga, gh)):
+            t = tab.setdefault(d, [0, 0, 0, 0])          # punkty, mecze, gole zdobyte, stracone
+            t[0] += 3 if gz > gs else 1 if gz == gs else 0
+            t[1] += 1
+            t[2] += gz
+            t[3] += gs
+    if len(tab) < 10 or not pozostale:
+        return None
+    sr_h, sr_a = liga.sr_ligi("gz_h") or 1.4, liga.sr_ligi("gs_h") or 1.1
+    rozklady = []
+    for h, a in pozostale:
+        if h not in tab or a not in tab:
+            continue
+        pr = liga.prognoza(h, a)
+        lh, la = (pr["lam_h"], pr["lam_a"]) if pr else (sr_h, sr_a)
+        def kum(lam):
+            c, acc = [], 0.0
+            for k in range(10):
+                acc += pois(k, lam)
+                c.append(acc)
+            return c
+        rozklady.append((h, a, kum(lh), kum(la)))
+    druz = list(tab)
+    ile = {d: [0, 0, 0, 0.0] for d in druz}             # mistrz, top4, spadek, suma punktów
+    spad = SPADEK.get(kod, 3)
+    rnd = random.Random(7)
+    for _ in range(n):
+        pkt = {d: tab[d][0] for d in druz}
+        bil = {d: tab[d][2] - tab[d][3] for d in druz}
+        gz = {d: tab[d][2] for d in druz}
+        for h, a, ch, ca in rozklady:
+            x, y = bisect.bisect(ch, rnd.random()), bisect.bisect(ca, rnd.random())
+            if x > y:
+                pkt[h] += 3
+            elif x == y:
+                pkt[h] += 1
+                pkt[a] += 1
+            else:
+                pkt[a] += 3
+            bil[h] += x - y
+            bil[a] += y - x
+            gz[h] += x
+            gz[a] += y
+        kol = sorted(druz, key=lambda d: (pkt[d], bil[d], gz[d], rnd.random()), reverse=True)
+        ile[kol[0]][0] += 1
+        for d in kol[:4]:
+            ile[d][1] += 1
+        for d in kol[-spad:]:
+            ile[d][2] += 1
+        for d in druz:
+            ile[d][3] += pkt[d]
+    wiersze = []
+    for d in sorted(druz, key=lambda d: (tab[d][0], tab[d][2] - tab[d][3], tab[d][2]), reverse=True):
+        wiersze.append([d, tab[d][0], tab[d][1], tab[d][2] - tab[d][3], round(ile[d][3] / n, 1),
+                        round(ile[d][0] / n * 100, 1), round(ile[d][1] / n * 100, 1), round(ile[d][2] / n * 100, 1)])
+    return {"liga": NAZWY.get(kod, kod), "spadek": spad, "pozostalo": len(rozklady), "sym": n, "tab": wiersze}
 
 
 def terminarz_pucharu(laduj_tekst, slug, kod):
@@ -303,6 +378,7 @@ class Liga:
             rek = {"gz_h": fthg, "gs_h": ftag, "k_h": kart_h if ma_kartki else None,
                    "k_a": kart_a if ma_kartki else None, "r_h": hc, "r_a": ac,
                    "s_h": num(w, "HS"), "s_a": num(w, "AS"), "c_h": num(w, "HST"), "c_a": num(w, "AST"),
+                   "f_h": num(w, "HF"), "f_a": num(w, "AF"),
                    "ma_k": ma_kartki}
             for slownik, druz in ((self.dom, h), (self.wyj, a)):
                 s = slownik.setdefault(druz, {})
@@ -364,6 +440,8 @@ class Liga:
         wynik["rozne_h"], wynik["rozne_a"] = ocz("r_h", "r_a")
         wynik["strzaly_h"], wynik["strzaly_a"] = ocz("s_h", "s_a")
         wynik["celne_h"], wynik["celne_a"] = ocz("c_h", "c_a")
+        wynik["faule_h"], wynik["faule_a"] = ocz("f_h", "f_a")
+        wynik["faule"] = wynik["faule_h"] + wynik["faule_a"] if wynik["faule_h"] is not None else None
         wynik["kartki"] = wynik["kartki_h"] + wynik["kartki_a"] if wynik["kartki_h"] is not None else None
         wynik["rozne"] = wynik["rozne_h"] + wynik["rozne_a"] if wynik["rozne_h"] is not None else None
         if sedzia and MODEL["sedzia"] and sedzia in self.sedz and wynik["kartki"]:
@@ -404,13 +482,13 @@ class Liga:
             wynik["lam_h"], wynik["lam_a"] = lam_h * f, lam_a * f
             # statystyki każdej drużyny z H2H osobno (np. rożne Arsenalu w meczach z Liverpoolem)
             sr_h2h = {}
-            for co in ("kartki", "rozne", "strzaly", "celne"):
+            for co in ("kartki", "rozne", "strzaly", "celne", "faule"):
                 for druz, kl in ((h, co + "_h"), (a, co + "_a")):
                     v = [x for x in (wart_druz(w, druz, co) for w in h2h) if x is not None]
                     if v and wynik.get(kl) is not None:
                         sr_h2h[kl] = sum(v) / len(v)
                         wynik[kl] = (1 - wh) * wynik[kl] + wh * sr_h2h[kl]
-            for co in ("kartki", "rozne"):
+            for co in ("kartki", "rozne", "faule"):
                 if wynik.get(co + "_h") is not None:
                     wynik[co] = wynik[co + "_h"] + wynik[co + "_a"]
             kart = [x for x in (wart_mecz(w, "kartki") for w in h2h) if x is not None]
@@ -476,6 +554,11 @@ def typy(pr):
             po = p_powyzej(linia, pr["rozne"])
             t += [(f"Rożne powyżej {linia}", po, None, ("rozne", ">", linia)),
                   (f"Rożne poniżej {linia}", 1 - po, None, ("rozne", "<", linia))]
+    if pr.get("faule"):
+        for linia in (19.5, 21.5, 23.5, 25.5, 27.5):
+            po = p_powyzej(linia, pr["faule"])
+            t += [(f"Faule powyżej {linia}", po, None, ("faule", ">", linia)),
+                  (f"Faule poniżej {linia}", 1 - po, None, ("faule", "<", linia))]
     if pr.get("celne_h") is not None:
         lc = pr["celne_h"] + pr["celne_a"]
         for linia in (6.5, 7.5, 8.5, 9.5, 10.5):
@@ -503,6 +586,12 @@ def typy(pr):
                     po = p_powyzej(linia, lam_s)
                     t += [(f"{kto}: {nazwa_co} powyżej {linia}", po, None, ("dr", co, ">", linia, strona)),
                           (f"{kto}: {nazwa_co} poniżej {linia}", 1 - po, None, ("dr", co, "<", linia, strona))]
+        fl = pr.get("faule_h" if strona == "H" else "faule_a")
+        if fl:
+            for linia in (8.5, 9.5, 10.5, 11.5, 12.5, 13.5):
+                po = p_powyzej(linia, fl)
+                t += [(f"{kto}: faule powyżej {linia}", po, None, ("dr", "faule", ">", linia, strona)),
+                      (f"{kto}: faule poniżej {linia}", 1 - po, None, ("dr", "faule", "<", linia, strona))]
         kt = pr.get("kartki_h" if strona == "H" else "kartki_a")
         if kt:
             for linia in (0.5, 1.5, 2.5, 3.5):
@@ -558,7 +647,7 @@ def wiersz_lab(w, druz):
     gosp = w["HomeTeam"].strip() == druz
     rywal = (w["AwayTeam"] if gosp else w["HomeTeam"]).strip()
     r = [data_meczu(w).strftime("%d.%m.%y"), rywal, 1 if gosp else 0]
-    for co in ("gole", "rozne", "kartki", "strzaly", "celne"):
+    for co in ("gole", "rozne", "kartki", "strzaly", "celne", "faule"):
         for strona in (gosp, not gosp):
             v = wart_strona(w, co, strona)
             r.append(None if v is None else int(v))
@@ -576,7 +665,7 @@ def ostatnie_mecze(liga, druzyna, n):
 def rynek_kat(spec):
     co = spec[1] if spec[0] == "dr" else spec[0]
     return {"res": "wynik", "btts": "bramki", "gole": "bramki", "rozne": "rozne", "kartki": "kartki",
-            "strzaly": "strzaly", "celne": "strzaly"}.get(co, "inne")
+            "strzaly": "strzaly", "celne": "strzaly", "faule": "faule"}.get(co, "inne")
 
 
 _PMF = {}
@@ -1357,6 +1446,8 @@ def espn_statystyki(cache, kod, ev_id, j=None):
                 continue
             if "corner" in n:
                 kl = "C"
+            elif "foul" in n:
+                kl = "F"
             elif "yellow" in n:
                 kl = "Y"
             elif "red" in n and "card" in n:
@@ -1374,7 +1465,7 @@ def espn_statystyki(cache, kod, ev_id, j=None):
 
 
 ESPN_STAT = {"licznik": 0, "limit": 500}
-KOL_ESPN = ("HC", "AC", "HY", "AY", "HR", "AR", "HS", "AS", "HST", "AST")
+KOL_ESPN = ("HC", "AC", "HY", "AY", "HR", "AR", "HS", "AS", "HST", "AST", "HF", "AF")
 
 
 def uzupelnij_z_espn(cache, kod, mecze, dni_wstecz=150):
@@ -1950,7 +2041,7 @@ let DZ="",RY="";
 const ts=d=>{const [a,b,c]=d.split("/").map(Number);return new Date(c,b-1,a).getTime()};
 const daty=[...new Set(D.map(x=>x.d))].sort((a,b)=>ts(b)-ts(a));
 dni.innerHTML='<button class="chip on" data-d="">Wszystkie dni</button>'+daty.map(d=>`<button class="chip" data-d="${d}">${d.slice(0,5).replace("/",".")} (${D.filter(x=>x.d===d).length})</button>`).join("");
-const RN={"":"Wszystkie rynki",wynik:"Wynik",bramki:"Bramki",rozne:"Rożne",kartki:"Kartki",strzaly:"Strzały",zaw:"Zawodnicy",value:"&#x1F4B0; Value bety"};
+const RN={"":"Wszystkie rynki",wynik:"Wynik",bramki:"Bramki",rozne:"Rożne",kartki:"Kartki",strzaly:"Strzały",faule:"Faule",zaw:"Zawodnicy",value:"&#x1F4B0; Value bety"};
 rynki.innerHTML=Object.entries(RN).map(([k,v])=>`<button class="chip${k?"":" on"}" data-r="${k}">${v}</button>`).join("");
 dni.onclick=e=>{const c=e.target.closest("[data-d]");if(!c)return;DZ=c.dataset.d;dni.querySelectorAll(".chip").forEach(b=>b.classList.toggle("on",b===c));rys()};
 rynki.onclick=e=>{const c=e.target.closest("[data-r]");if(!c)return;RY=c.dataset.r;rynki.querySelectorAll(".chip").forEach(b=>b.classList.toggle("on",b===c));rys()};
@@ -2260,6 +2351,52 @@ th{text-transform:none;font-size:12px;letter-spacing:0}
 .dod{border-radius:8px}.dod.on{background:var(--amber);border-color:var(--amber);color:var(--amber-t)}
 .val{background:var(--amber);color:var(--amber-t)}
 .panel-ukryty{display:none!important}
+.nowe{padding:4px 0 24px}.tdhead h2{font:700 26px var(--cond);margin:8px 0 4px}.tdhead p{margin:0 0 12px}
+.tdseg button small{opacity:.7;margin-left:4px}
+.tdk{background:var(--card);border:1px solid var(--lin);border-radius:14px;padding:14px 16px;margin:0 0 12px}
+.tdtop{display:flex;align-items:center;gap:10px;font-size:12px}.tdn{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--amber);color:#0E1A2B;font:700 13px var(--cond)}
+.tdmecz{font:700 20px var(--cond);margin:6px 0 10px}
+.tdtyp{display:flex;justify-content:space-between;align-items:center;gap:12px;border:1px solid var(--lin);border-radius:10px;padding:10px 12px}
+.tdtyp small{display:block;color:var(--mut);font-size:11px}.tdtyp>div>b{font-size:16px}
+.tdp{text-align:right;background:rgba(242,179,61,.16);border-radius:10px;padding:6px 10px;min-width:96px}.tdp b{font:700 22px var(--cond)}.tdp.hi{background:#2FA86B;color:#fff}.tdp.hi small{color:rgba(255,255,255,.85)}
+.tdul{margin:10px 0 0;padding-left:18px;font-size:14px;line-height:1.55}.tdul li{margin:2px 0}
+.anbox{background:var(--card);border:1px solid var(--lin);border-radius:14px;padding:12px 14px;margin-bottom:14px}
+.anlab{font:700 12px var(--cond);letter-spacing:.04em;color:var(--mut);margin:8px 0 6px}
+.anmecze{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px;margin-bottom:6px}
+.anm{flex:0 0 auto;text-align:left;background:var(--bg);border:1px solid var(--lin);border-radius:10px;padding:8px 10px;color:var(--txt);cursor:pointer;min-width:128px}
+.anm small{display:block;color:var(--mut);font-size:11px}.anm b{display:block;font:600 14px var(--cond)}.anm.on{border-color:var(--amber);box-shadow:0 0 0 1px var(--amber)}
+.anrow{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin:4px 0}
+.antyt{font:700 22px var(--cond);margin:16px 0 10px}
+.angrid{display:grid;grid-template-columns:1fr 280px 1fr;gap:12px;align-items:start}
+@media(max-width:900px){.angrid{grid-template-columns:1fr}.anmid{order:-1}}
+.ank{background:var(--card);border:1px solid var(--lin);border-radius:14px;padding:14px}
+.ank-h b{font:700 18px var(--cond)}.ank-big b{font:700 44px var(--cond)}.ank-big span{font:600 20px var(--cond);color:var(--mut);margin-left:4px}
+.ank-pas{height:8px;border-radius:99px;background:rgba(127,127,127,.2);overflow:hidden;margin-top:8px}.ank-pas i{display:block;height:100%;background:#2FA86B}
+.ank-sr{display:flex;justify-content:space-between;font-size:12px;margin:4px 0 10px}
+.ank-wyk{position:relative;display:flex;align-items:flex-end;gap:4px;height:150px;padding-bottom:18px;margin-bottom:8px}
+.ank-sl{flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center}
+.ank-sl i{display:block;width:100%;max-height:82%;border-radius:4px 4px 0 0;background:rgba(127,127,127,.35)}.ank-sl i.t{background:#2FA86B}
+.ank-sl small{position:absolute;bottom:0;font-size:10px;color:var(--mut)}
+.ank-sl{position:relative}.ank-sl small{position:static;margin-top:3px}
+.ank-lin{position:absolute;left:0;right:0;border-top:2px dashed var(--txt);opacity:.7}.ank-lin span{position:absolute;right:0;top:-20px;font:700 11px var(--cond);background:var(--txt);color:var(--card);padding:1px 5px;border-radius:4px}
+.ank-tab{width:100%;border-collapse:collapse;font-size:13px}.ank-tab th{font-size:11px;color:var(--mut);text-align:left;padding:4px}.ank-tab td{padding:5px 4px;border-top:1px solid var(--lin)}
+.ank-tab .dk{color:var(--mut)}.ank-tab .dk.t{color:#2FA86B}
+.anmid{background:#1f7a4d;color:#fff;border-radius:14px;padding:18px 16px;text-align:center}.anmid small{opacity:.85;font:700 12px var(--cond);letter-spacing:.05em}
+.ankolo{--p:50;width:150px;height:150px;border-radius:50%;margin:12px auto;display:grid;place-content:center;background:radial-gradient(closest-side,#1f7a4d 78%,transparent 80% 100%),conic-gradient(#9BE15D calc(var(--p)*1%),rgba(255,255,255,.18) 0)}
+.ankolo b{font:700 40px var(--cond)}.ankolo span{font-size:12px;opacity:.85}
+.anmid p{margin:6px 0}.anmid .m{color:rgba(255,255,255,.8)}
+.anmid-st{display:grid;grid-template-columns:1fr 1fr;border-top:1px solid rgba(255,255,255,.2);margin-top:10px;padding-top:10px}.anmid-st b{display:block;font:700 24px var(--cond)}.anmid-st small{font:400 11px var(--sans,system-ui)}
+.anocena{display:inline-block;margin-top:10px;background:rgba(255,255,255,.15);border-radius:6px;padding:4px 10px;font:700 12px var(--cond)}
+.spgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin:12px 0}
+.spbox{background:var(--card);border:1px solid var(--lin);border-radius:14px;padding:12px}.spbox-t{font:700 13px var(--cond);color:var(--mut);margin-bottom:8px}
+.spbox-r{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;text-align:center}.spbox-r b{display:block;font:700 24px var(--cond)}.spbox-r b.hi{color:#2FA86B}.spbox-r span{display:block;font-size:13px;font-weight:600}.spbox-r small{color:var(--mut);font-size:11px}
+.sptab td,.sptab th{font:600 14px var(--sans,system-ui)}.sptab td:first-child{font-weight:700}.sptab tr.spz td{background:rgba(224,90,71,.12)}.sptab tr.spm td{background:rgba(47,168,107,.14)}
+.zsub{margin:4px 0 12px}
+.serw{display:grid;grid-template-columns:minmax(120px,1.3fr) 110px auto 70px;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--lin)}
+@media(max-width:700px){.serw{grid-template-columns:1fr auto;}.ser-k{grid-column:1/-1}}
+.ser-n b{display:block}.ser-n small,.ser-t small,.ser-w small{color:var(--mut);font-size:11px;display:block}.ser-t b{font:700 16px var(--cond)}
+.ser-k{display:flex;gap:3px;flex-wrap:wrap}.ser-k i{display:grid;place-items:center;min-width:22px;height:24px;border-radius:5px;font:700 13px var(--cond);font-style:normal;background:rgba(127,127,127,.18)}.ser-k i.t{background:#2FA86B;color:#fff}.ser-k i.b{background:transparent;border:1px dashed var(--lin)}
+.ser-w{text-align:right}.ser-w b{font:700 18px var(--cond);color:#2FA86B}
 .labwrap{padding:10px 14px 14px;border-top:1px solid var(--lin)}.mecz.zw .labwrap{display:none}
 .labbtn{width:100%;padding:10px;border-radius:10px;border:1px dashed var(--lin);background:var(--bg);color:var(--txt);font:600 17px var(--cond);cursor:pointer}
 .tz{overflow-x:auto;border:1px solid var(--lin);border-radius:12px}
@@ -2273,9 +2410,12 @@ th{text-transform:none;font-size:12px;letter-spacing:0}
 .tz td.f{background:rgba(224,90,71,.16)}.tz td.n{color:var(--mut);font-weight:400}
 .tz td.sr{font-size:17px}.tz .pw{display:inline-block;padding:3px 8px;border-radius:999px;font:700 14px var(--cond)}
 .tz .pw.hi{background:#2FA86B;color:#fff}.tz .pw.mid{background:rgba(242,179,61,.25)}.tz .pw.lo{background:rgba(224,90,71,.2)}
-.lab{margin-top:12px}.lab .seg{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
-.lab .seg button{flex:0 0 auto;font:600 15px var(--cond);padding:5px 12px;border-radius:999px;border:1px solid var(--lin);background:var(--bg);color:var(--txt);cursor:pointer}
-.lab .seg button.on{background:var(--amber);color:var(--amber-t);border-color:var(--amber)}
+.lab{margin-top:12px}.lab .seg,.nowe .seg,#lista .seg{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.nowe .linia,#lista .linia{display:flex;align-items:center;justify-content:center;gap:10px}
+.nowe .linia button,#lista .linia button{width:38px;height:38px;border-radius:10px;border:1px solid var(--lin);background:var(--bg);color:var(--txt);font-size:20px;cursor:pointer}
+.nowe .linia span{font:700 26px var(--cond);min-width:64px;text-align:center}
+.nowe .seg button,#lista .seg button,.lab .seg button{flex:0 0 auto;font:600 15px var(--cond);padding:5px 12px;border-radius:999px;border:1px solid var(--lin);background:var(--bg);color:var(--txt);cursor:pointer}
+.nowe .seg button.on,#lista .seg button.on,.lab .seg button.on{background:var(--amber);color:var(--amber-t);border-color:var(--amber)}
 .lab .linia{display:flex;align-items:center;justify-content:center;gap:14px;margin:12px 0 4px}
 .lab .linia button{width:44px;height:44px;border-radius:12px;border:1px solid var(--lin);background:var(--bg);color:var(--txt);font-size:24px;cursor:pointer}
 .lab .linia span{font:700 34px var(--cond);min-width:100px;text-align:center}
@@ -2311,7 +2451,7 @@ th{text-transform:none;font-size:12px;letter-spacing:0}
 </style></head><body>
 <header><div class="bar1"><img src="icon-192.png" alt=""><span class="brand">Prognozy</span>
 <span class="czas">Aktualizacja<br>__DATA__</span></div>
-<nav class="taby" id="taby"><button class="tab on" data-tab="mecze">Mecze</button><button class="tab" data-tab="zaw">Zawodnicy</button><button class="tab" data-tab="vb">Value bety</button>
+<nav class="taby" id="taby"><button class="tab on" data-tab="mecze">Mecze</button><button class="tab" data-tab="td">Typy dnia</button><button class="tab" data-tab="zaw">Zawodnicy</button><button class="tab" data-tab="an">Statystyki</button><button class="tab" data-tab="spec">Specjalne</button><button class="tab" data-tab="vb">Value bety</button>
 <button class="tab" data-tab="gen">Generator</button><a class="tab" href="rozliczenie.html">Rozliczenie</a>__BT__
 <button class="tab" data-tab="stan">Stan danych</button><a class="tab" href="#" id="dzwonek">&#x1F514;</a></nav>
 <div class="kpi" id="kpi"></div>
@@ -2339,7 +2479,7 @@ th{text-transform:none;font-size:12px;letter-spacing:0}
 <div class="chipy" id="chipy">
 <button class="chip on" data-rk="">Wszystkie</button><button class="chip" data-rk="wynik">&#x1F3C6; Wynik</button>
 <button class="chip" data-rk="bramki">&#x26BD; Bramki</button><button class="chip" data-rk="rozne">&#x1F6A9; Rożne</button>
-<button class="chip" data-rk="kartki">&#x1F7E8; Kartki</button><button class="chip" data-rk="strzaly">&#x1F3AF; Strzały</button></div>
+<button class="chip" data-rk="kartki">&#x1F7E8; Kartki</button><button class="chip" data-rk="strzaly">&#x1F3AF; Strzały</button><button class="chip" data-rk="faule">&#x1F9B5; Faule</button></div>
 <div class="chipy" id="dni"></div></header>
 <main><p class="leg panel-ukryty">Forma = ile razy dany typ wszedł w ostatnich __N__ meczach drużyny (dla gościa z jego perspektywy). H2H = w bezpośrednich meczach z 5 sezonów. Kolory: zielony = częściej, pomarańczowy = rzadziej.</p>
 <details id="vb" open><summary>&#x1F48E; Value bety</summary>
@@ -2361,6 +2501,7 @@ th{text-transform:none;font-size:12px;letter-spacing:0}
 <p class="knot" style="margin-top:0">Generator bierze pod uwagę filtry u góry strony (rodzaj typów, wyszukiwarkę). Każdy kupon to inne zdarzenia, gdy tylko się da.</p>
 <div class="gprop" id="gprop"></div></details>
 <div id="lista"></div>
+<section id="td" class="panel-ukryty nowe"></section><section id="an" class="panel-ukryty nowe"></section><section id="spec" class="panel-ukryty nowe"></section>
 <section id="stan" class="panel-ukryty"></section></main>
 <button id="kbtn">&#x1F3AB; Kupon (0)</button>
 <div id="kpanel"><h2>Kreator kuponu</h2>
@@ -2520,14 +2661,121 @@ ${t.map(x=>`<tr>${wiersz(x)}</tr>`).join("")}
 <div class="lab${LABOTW.has(mk)?"":" panel-ukryty"}" data-lab="${mk}">${LABOTW.has(mk)?labHTML(m):""}</div>
 ${TRYB!=="zaw"?`<button class="labbtn" style="margin-top:8px" data-liveopen="${mk}">&#x23F1;&#xFE0F; Kalkulator na żywo</button>
 <div class="lab${LIVEOTW.has(mk)?"":" panel-ukryty"}" data-live="${mk}">${LIVEOTW.has(mk)?liveHTML(m):""}</div>`:""}</div>`:""}</div>`}
-lista.innerHTML=(html?`<div class="zwbar"><button class="kbt sz" id="zwAll">&#9656; Zwiń wszystkie</button><button class="kbt sz" id="rozAll">&#9662; Rozwiń wszystkie</button></div>`:"")+(html||brakTxt())}
+const sub=TRYB==="zaw"?`<div class="seg zsub"><button class="${ZSUB==="typy"?"on":""}" data-zsub="typy">Typy na zawodników</button><button class="${ZSUB==="serie"?"on":""}" data-zsub="serie">Serie zawodników</button></div>`:"";
+if(TRYB==="zaw"&&ZSUB==="serie"){lista.innerHTML=sub+serieHTML();return}
+lista.innerHTML=sub+(html?`<div class="zwbar"><button class="kbt sz" id="zwAll">&#9656; Zwiń wszystkie</button><button class="kbt sz" id="rozAll">&#9662; Rozwiń wszystkie</button></div>`:"")+(html||brakTxt())}
+// ================= TYPY DNIA =================
+const TD_KAT={faule:["Faule",13,"robi","wywalcza"],strzaly:["Strzały",9,"oddaje","pozwala"],celne:["Celne strzały",11,"oddaje","pozwala"],rozne:["Rzuty rożne",5,"ma","pozwala"]};
+let TDK="faule";
+const tdKat=t=>t.kat==="zaw"?null:/celne/i.test(t.typ)?"celne":TD_KAT[t.rk]?t.rk:null;
+const fmt1=x=>x==null?"–":x.toFixed(1).replace(".",",");
+const dzienTxt=d=>{const [dd,mm,rr]=d.split("/"),dt=new Date(+rr,+mm-1,+dd),dz=new Date();dz.setHours(0,0,0,0);const r=Math.round((dt-dz)/864e5);
+return r===0?"dziś":r===1?"jutro":`${dd}.${mm}`};
+function tdLista(k){const out=[];D.forEach(m=>{if(!m.lab)return;const naj=m.typy.filter(t=>tdKat(t)===k&&t.p>=65).sort((a,b)=>b.p-a.p)[0];if(naj)out.push([m,naj])});
+return out.sort((a,b)=>b[1].p-a[1].p).slice(0,5)}
+function tdUzas(m,t,k){const [nazwa,i,cz1,cz2]=TD_KAT[k],L=+(/(powyżej|poniżej) ([0-9.]+)/.exec(t.typ)||[0,0,0])[2],pow=/powyżej/.test(t.typ);
+const kto=t.typ.startsWith(m.h+":")?"H":t.typ.startsWith(m.g+":")?"A":"M";
+const R={H:m.lab.hh.slice(0,20),A:m.lab.ha.slice(0,20)},sr_=(rows,c)=>sr(rows.map(r=>r[c]).filter(v=>v!=null));
+const lam=(m.lab.lam||{})[k],w=[];
+[["H",m.h],["A",m.g]].forEach(([s,n])=>{const a=sr_(R[s],i),b=sr_(R[s],i+1);if(a!=null)w.push(`<b>${n}</b>: ${cz1} ${fmt1(a)}, ${cz2} ${fmt1(b)} na mecz`)});
+if(lam)w.push(`Oczekiwane: ${kto==="M"?`<b>${fmt1(lam[0]+lam[1])}</b> w meczu`:`<b>${fmt1(lam[kto==="H"?0:1])}</b> (${kto==="H"?m.h:m.g}), cały mecz ${fmt1(lam[0]+lam[1])}`}`);
+const ok=v=>pow?v>L:v<L,ile=(rows,f)=>{const v=rows.map(f).filter(x=>x!=null&&!isNaN(x));return`${v.filter(ok).length}/${v.length}`};
+if(kto==="M")w.push(`Mecze ${m.h}: ${pow?"powyżej":"poniżej"} ${L} w ${ile(R.H,r=>r[i]==null||r[i+1]==null?null:r[i]+r[i+1])}, mecze ${m.g}: ${ile(R.A,r=>r[i]==null||r[i+1]==null?null:r[i]+r[i+1])}`);
+else{const ja=kto==="H"?"H":"A",on=kto==="H"?"A":"H",nj=kto==="H"?m.h:m.g,no=kto==="H"?m.g:m.h;
+w.push(`${nj}: ${pow?"powyżej":"poniżej"} ${L} w ${ile(R[ja],r=>r[i])} meczów, rywale ${no} w ${ile(R[on],r=>r[i+1])}`)}
+if(m.sedzia&&k==="faule")w.push(`Sędzia: ${m.sedzia}`);
+return w}
+function tdHTML(){const ile=Object.fromEntries(Object.keys(TD_KAT).map(k=>[k,tdLista(k).length]));
+const L=tdLista(TDK);
+return`<div class="tdhead"><h2>Typy dnia</h2><p class="m">Najmocniejsze typy modelu na najbliższe dni, z uzasadnieniem ze statystyk obu drużyn. Najwyżej jeden typ na mecz.</p></div>
+<div class="seg tdseg">${Object.entries(TD_KAT).map(([k,[n]])=>`<button class="${k===TDK?"on":""}" data-tdk="${k}">${n} <small>${ile[k]}</small></button>`).join("")}</div>
+${L.length?L.map(([m,t],j)=>`<div class="tdk"><div class="tdtop"><span class="tdn">${j+1}</span><span class="m">${m.liga} &middot; ${dzienTxt(m.data)}, ${m.godz}</span></div>
+<div class="tdmecz">${m.h} &ndash; ${m.g}</div><div class="tdtyp"><div><small>TYP</small><b>${t.typ}</b></div><div class="tdp ${t.p>=75?"hi":""}"><b>${t.p.toFixed(0)}%</b><small>uczciwy ${t.kurs.toFixed(2)}${t.rynek?` &middot; rynek ${t.rynek.toFixed(2)}`:""}</small></div></div>
+<ul class="tdul">${tdUzas(m,t,TDK).map(x=>`<li>${x}</li>`).join("")}</ul></div>`).join(""):'<p class="m">Brak typów w tej kategorii na najbliższe dni.</p>'}`}
+// ================= STATYSTYKI (analiza meczu) =================
+const AN_ST={gole:["Gole",3,"Strzelone","Stracone"],rozne:["Rzuty rożne",5,"Własne","Rywali"],strzaly:["Strzały",9,"Oddane","Rywali"],celne:["Strzały celne",11,"Oddane","Rywali"],faule:["Faule",13,"Popełnione","Wywalczone"],kartki:["Kartki",7,"Własne","Rywali"]};
+const AN={liga:"",mk:"",st:"gole",tryb:"mecz",kier:">",lin:null,n:10};
+const anMecze=()=>D.filter(m=>m.lab&&m.lab.hh&&m.lab.hh.length&&m.lab.ha&&m.lab.ha.length);
+const mk_=m=>m.h+"|"+m.g+"|"+m.data;
+function anWart(r,i){return AN.tryb==="mecz"?(r[i]==null||r[i+1]==null?null:r[i]+r[i+1]):AN.tryb==="wl"?r[i]:r[i+1]}
+function anDomLinia(m){const i=AN_ST[AN.st][1],v=[...m.lab.hh.slice(0,AN.n),...m.lab.ha.slice(0,AN.n)].map(r=>anWart(r,i)).filter(x=>x!=null);
+AN.lin=v.length?Math.floor(sr(v))+.5:2.5}
+function anKarta(nazwa,rows,i){const R=rows.slice(0,AN.n).map(r=>[r,anWart(r,i)]).filter(x=>x[1]!=null);const ok=v=>AN.kier===">"?v>AN.lin:v<AN.lin;
+const tr=R.filter(x=>ok(x[1])).length,mx=Math.max(AN.lin+1,...R.map(x=>x[1])),avg=sr(R.map(x=>x[1]));
+const op=AN.tryb==="mecz"?"w meczu":AN.tryb==="wl"?AN_ST[AN.st][2].toLowerCase():AN_ST[AN.st][3].toLowerCase();
+return{tr,n:R.length,avg,html:`<div class="ank"><div class="ank-h"><b>${nazwa}</b></div>
+<div class="ank-big"><b>${tr}</b><span>/ ${R.length}</span></div><p class="m">meczów ${AN.kier===">"?"powyżej":"poniżej"} ${AN.lin.toFixed(1)} (${AN_ST[AN.st][0].toLowerCase()}, ${op})</p>
+<div class="ank-pas"><i style="width:${R.length?tr/R.length*100:0}%"></i></div><p class="m ank-sr"><span>${R.length?Math.round(tr/R.length*100):0}% skuteczności linii</span><span>średnio ${fmt1(avg)}</span></p>
+<div class="ank-wyk">${R.slice().reverse().map(([r,v])=>`<div class="ank-sl" title="${r[0]} ${r[2]?"u siebie":"wyjazd"} z ${r[1]}: ${v}"><i class="${ok(v)?"t":""}" style="height:${Math.max(4,v/mx*100)}%"></i><small>${v}</small></div>`).join("")}
+<div class="ank-lin" style="bottom:calc(${AN.lin/mx*100}% * .82 + 18px)"><span>${AN.lin.toFixed(1)}</span></div></div>
+<table class="ank-tab"><tr><th>Data</th><th>Rywal</th><th>Wynik</th><th>${AN_ST[AN.st][0]}</th><th></th></tr>
+${R.map(([r,v])=>`<tr><td>${r[0].slice(0,5)}</td><td>${r[2]?"d":"w"} ${r[1]}</td><td>${r[3]}:${r[4]}</td><td><b>${v}</b></td><td class="${ok(v)?"dk t":"dk"}">${ok(v)?"&#9679;":"&#9675;"}</td></tr>`).join("")}</table></div>`}}
+function anHTML(){const M=anMecze();if(!M.length)return'<p class="m">Brak meczów ze statystykami.</p>';
+const ligi=[...new Set(M.map(m=>m.liga))];if(!ligi.includes(AN.liga))AN.liga=ligi[0];
+const ML=M.filter(m=>m.liga===AN.liga);let m=ML.find(x=>mk_(x)===AN.mk);if(!m){m=ML[0];AN.mk=mk_(m);AN.lin=null}
+const dost=Object.keys(AN_ST).filter(k=>[...m.lab.hh,...m.lab.ha].some(r=>r[AN_ST[k][1]]!=null));if(!dost.includes(AN.st)){AN.st=dost[0];AN.lin=null}
+if(AN.lin==null)anDomLinia(m);const i=AN_ST[AN.st][1];
+const A=anKarta(m.h,m.lab.hh,i),B=anKarta(m.g,m.lab.ha,i),n=A.n+B.n,tr=A.tr+B.tr,pr=n?tr/n:0,ocena=pr>=.7?"MOCNA LINIA":pr>=.5?"ŚREDNIA LINIA":"SŁABA LINIA";
+const sr2=sr([A.avg,B.avg].filter(x=>x!=null));
+return`<div class="tdhead"><h2>Statystyki zespołów</h2><p class="m">Wybierz mecz, statystykę i linię &mdash; zobaczysz, jak często była pokryta.</p></div>
+<div class="anbox"><div class="anlab">Mecz</div><div class="seg">${ligi.map(l=>`<button class="${l===AN.liga?"on":""}" data-an="liga" data-v="${l}">${l}</button>`).join("")}</div>
+<div class="anmecze">${ML.map(x=>`<button class="anm${mk_(x)===AN.mk?" on":""}" data-an="mk" data-v="${mk_(x)}"><small>${dzienTxt(x.data)}, ${x.godz}</small><b>${x.h}</b><b>${x.g}</b></button>`).join("")}</div>
+<div class="anlab">Statystyka</div><div class="seg">${dost.map(k=>`<button class="${k===AN.st?"on":""}" data-an="st" data-v="${k}">${AN_ST[k][0]}</button>`).join("")}</div>
+<div class="seg male">${[["mecz","W meczu"],["wl",AN_ST[AN.st][2]],["ryw",AN_ST[AN.st][3]]].map(([v,n])=>`<button class="${AN.tryb===v?"on":""}" data-an="tryb" data-v="${v}">${n}</button>`).join("")}</div>
+<div class="anlab">Linia</div><div class="anrow"><div class="seg male" style="margin:0">${[[">","Powyżej"],["<","Poniżej"]].map(([v,n])=>`<button class="${AN.kier===v?"on":""}" data-an="kier" data-v="${v}">${n}</button>`).join("")}</div>
+<div class="linia" style="margin:0"><button data-an="minus" aria-label="Zmniejsz linię">&minus;</button><span>${AN.lin.toFixed(1)}</span><button data-an="plus" aria-label="Zwiększ linię">+</button></div>
+<div class="seg male" style="margin:0">${[5,10,20].map(v=>`<button class="${AN.n===v?"on":""}" data-an="n" data-v="${v}">ost. ${v}</button>`).join("")}</div></div></div>
+<h3 class="antyt">${m.h} &ndash; ${m.g}</h3>
+<div class="angrid">${A.html}<div class="anmid"><small>${AN_ST[AN.st][0].toUpperCase()}: ${AN.tryb==="mecz"?"W MECZU":(AN.tryb==="wl"?AN_ST[AN.st][2]:AN_ST[AN.st][3]).toUpperCase()}</small>
+<div class="ankolo" style="--p:${pr*100}"><b>${Math.round(pr*100)}%</b><span>obu drużyn</span></div>
+<p>Linia ${AN.kier===">"?"powyżej":"poniżej"} ${AN.lin.toFixed(1)} weszła w <b>${tr} z ${n}</b> meczów</p><p class="m">${m.h} ${A.tr}/${A.n}, ${m.g} ${B.tr}/${B.n}</p>
+<div class="anmid-st"><div><b>${fmt1(sr2)}</b><small>średnia w ich meczach</small></div><div><b>${tr}/${n}</b><small>meczów z linią</small></div></div><span class="anocena">${ocena}</span></div>${B.html}</div>`}
+// ================= ZAKŁADY SPECJALNE (symulacja sezonu) =================
+let SPL="";
+function specHTML(){const K=Object.keys(SPEC);if(!K.length)return'<p class="m">Brak danych do symulacji sezonu.</p>';if(!SPEC[SPL])SPL=K[0];const S=SPEC[SPL];
+const top=(c,n)=>S.tab.slice().sort((a,b)=>b[c]-a[c]).slice(0,n).filter(r=>r[c]>0);
+const box=(tyt,c)=>`<div class="spbox"><div class="spbox-t">${tyt}</div><div class="spbox-r">${top(c,3).map(r=>`<div><b class="${r[c]>=50?"hi":""}">${fmt1(r[c])}%</b><span>${r[0]}</span><small>uczciwy ${(100/r[c]).toFixed(2)}</small></div>`).join("")||'<p class="m">&ndash;</p>'}</div></div>`;
+return`<div class="tdhead"><h2>Zakłady specjalne</h2><p class="m">Mistrz, top 4 i spadek: ${S.sym.toLocaleString("pl")} symulacji pozostałych ${S.pozostalo} meczów sezonu modelem Poissona.</p></div>
+<div class="seg">${K.map(k=>`<button class="${k===SPL?"on":""}" data-spl="${k}">${SPEC[k].liga}</button>`).join("")}</div>
+<div class="spgrid">${box("Mistrz",5)}${box("Top 4",6)}${box(`Spadek (${S.spadek} ${S.spadek===1?"miejsce":"miejsca"})`,7)}</div>
+<div class="tz"><table class="sptab"><thead><tr><th>Drużyna</th><th>M</th><th>Pkt</th><th>+/-</th><th>Pkt na koniec</th><th>Mistrz</th><th>Top 4</th><th>Spadek</th></tr></thead><tbody>
+${S.tab.map((r,j)=>`<tr${j>=S.tab.length-S.spadek?' class="spz"':j===0?' class="spm"':""}><td>${j+1}. ${r[0]}</td><td>${r[2]}</td><td><b>${r[1]}</b></td><td>${r[3]>0?"+":""}${r[3]}</td><td>${fmt1(r[4])}</td>
+<td>${r[5]?fmt1(r[5])+"%":"&ndash;"}</td><td>${r[6]?fmt1(r[6])+"%":"&ndash;"}</td><td>${r[7]?fmt1(r[7])+"%":"&ndash;"}</td></tr>`).join("")}</tbody></table></div>`}
+// ================= SERIE ZAWODNIKÓW =================
+const SER_ST={sh:["Strzały",5],sot:["Celne",6],fc:["Faule",8],fs:["Wywalczone",9],tk:["Odbiory",11],gol:["Gole",3],as:["Asysty",4]};
+const SER={st:"sh",od:6};let ZSUB="typy";
+function serieLista(){const out=[],[,i]=SER_ST[SER.st];
+D.forEach(m=>{const Z=m.lab&&m.lab.zaw;if(!Z)return;if(DZIEN&&m.data!==DZIEN)return;if(liga.value&&m.liga!==liga.value)return;
+const gr=[];["H","A"].forEach(s=>(Z[s]||[]).forEach(([imie,rows])=>{const v=rows.slice(0,10).map(r=>r[i]);const z=v.filter(x=>x!=null);if(z.length<6)return;
+let best=null;for(const L of [0.5,1.5,2.5,3.5,4.5,5.5]){const tr=z.filter(x=>x>L).length;if(tr/z.length>=SER.od/10)best=[L,tr]}
+if(best)gr.push({imie,druz:s==="H"?m.h:m.g,L:best[0],tr:best[1],n:z.length,v})}));
+gr.sort((a,b)=>b.L-a.L||b.tr/b.n-a.tr/a.n);if(gr.length)out.push([m,gr])});return out}
+function serieHTML(){const L=serieLista(),n=L.reduce((s,[,g])=>s+g.length,0);
+return`<div class="tdhead"><h2>Serie zawodników</h2><p class="m">Zawodnicy, którzy w co najmniej ${SER.od} z 10 ostatnich meczów przekroczyli swoją linię. ${n} ${n===1?"zawodnik":"zawodników"}.</p></div>
+<div class="seg">${Object.entries(SER_ST).map(([k,[nz]])=>`<button class="${k===SER.st?"on":""}" data-ser="st" data-v="${k}">${nz}</button>`).join("")}</div>
+<div class="anrow"><span class="m">Seria od</span><div class="seg male" style="margin:0">${[6,7,8,9,10].map(v=>`<button class="${SER.od===v?"on":""}" data-ser="od" data-v="${v}">${v}/10</button>`).join("")}</div></div>
+${L.map(([m,gr])=>`<div class="tdk"><div class="tdtop"><span class="m">${m.liga} &middot; ${dzienTxt(m.data)}, ${m.godz}</span></div><div class="tdmecz">${m.h} &ndash; ${m.g}</div>
+${gr.map(z=>`<div class="serw"><div class="ser-n"><b>${z.imie}</b><small>${z.druz}</small></div><div class="ser-t"><small>${SER_ST[SER.st][0].toUpperCase()}</small><b>Powyżej ${z.L}</b></div>
+<div class="ser-k">${z.v.map(x=>x==null?'<i class="b">&nbsp;</i>':`<i class="${x>z.L?"t":""}">${x}</i>`).join("")}</div><div class="ser-w"><b>${z.tr}/${z.n}</b><small>meczów</small></div></div>`).join("")}</div>`).join("")||'<p class="m">Brak zawodników z taką serią. Obniż próg serii.</p>'}`}
+document.addEventListener("click",e=>{
+const a=e.target.closest("[data-tdk]");if(a){TDK=a.dataset.tdk;td.innerHTML=tdHTML();return}
+const b=e.target.closest("[data-an]");if(b){const t=b.dataset.an,v=b.dataset.v;
+if(t==="liga"){AN.liga=v;AN.mk="";AN.lin=null}else if(t==="mk"){AN.mk=v;AN.lin=null}else if(t==="st"){AN.st=v;AN.lin=null}else if(t==="tryb"){AN.tryb=v;AN.lin=null}
+else if(t==="kier")AN.kier=v;else if(t==="n"){AN.n=+v;AN.lin=null}else if(t==="minus")AN.lin=Math.max(.5,AN.lin-1);else if(t==="plus")AN.lin+=1;an.innerHTML=anHTML();return}
+const c=e.target.closest("[data-spl]");if(c){SPL=c.dataset.spl;spec.innerHTML=specHTML();return}
+const d=e.target.closest("[data-ser]");if(d){SER[d.dataset.ser]=d.dataset.ser==="od"?+d.dataset.v:d.dataset.v;rys();return}
+const z=e.target.closest("[data-zsub]");if(z){ZSUB=z.dataset.zsub;rys();return}});
 const STAN=__STAN__;
 // zakładki
-const PANELE={mecze:["lista"],zaw:["lista"],vb:["vb"],gen:["gen"],stan:["stan"]};
+const PANELE={mecze:["lista"],zaw:["lista"],vb:["vb"],gen:["gen"],stan:["stan"],td:["td"],an:["an"],spec:["spec"]};
+const RYSUJ={td:()=>td.innerHTML=tdHTML(),an:()=>an.innerHTML=anHTML(),spec:()=>spec.innerHTML=specHTML()};
 taby.addEventListener("click",e=>{const b=e.target.closest("[data-tab]");if(!b)return;
 taby.querySelectorAll("[data-tab]").forEach(x=>x.classList.toggle("on",x===b));
 const widoczne=new Set(PANELE[b.dataset.tab]||[]);
 for(const ids of Object.values(PANELE))ids.forEach(id=>document.getElementById(id).classList.toggle("panel-ukryty",!widoczne.has(id)));
+if(RYSUJ[b.dataset.tab])RYSUJ[b.dataset.tab]();
+{const bez=["td","an","spec"].includes(b.dataset.tab);filtrDet.style.display=dni.style.display=bez?"none":"";
+chipy.style.display=bez||b.dataset.tab==="zaw"||(TRYB==="zaw"&&b.dataset.tab!=="mecze")?"none":""}
 if(b.dataset.tab==="mecze"||b.dataset.tab==="zaw"){const nowy=b.dataset.tab;if(nowy!==TRYB){TRYB=nowy;
 chipy.style.display=katL.style.display=TRYB==="zaw"?"none":"";if(TRYB==="zaw"){RK="";kat.value="";chipy.querySelectorAll("[data-rk]").forEach(c=>c.classList.toggle("on",c.dataset.rk===""))}rys()}}
 if(b.dataset.tab==="vb")vb.open=true;if(b.dataset.tab==="gen")gen.open=true;scrollTo({top:0})});
@@ -2551,14 +2799,14 @@ stan.innerHTML=`<div class="k"><h3 style="margin:0 0 10px;font-family:var(--cond
 </div>
 </div>`})();
 // ===== Sprawdź własną linię =====
-const KAL=__KAL__;
+const KAL=__KAL__;const SPEC=__SPEC__;
 const kalibruj=(p,rk)=>{const pk=KAL[rk]||KAL.wszystkie;if(!pk||!pk.length)return p;
 const c=v=>Math.min(.99,Math.max(.01,v));if(p<=pk[0][0])return c(p+pk[0][1]-pk[0][0]);if(p>=pk[pk.length-1][0])return c(p+pk[pk.length-1][1]-pk[pk.length-1][0]);
 for(let i=0;i<pk.length-1;i++){const [x1,y1]=pk[i],[x2,y2]=pk[i+1];if(p>=x1&&p<=x2)return c(y1+(y2-y1)*(p-x1)/((x2-x1)||1))}return p};
 const pois=(k,l)=>{let r=Math.exp(-l);for(let i=1;i<=k;i++)r*=l/i;return r};
 const powyzej=(lin,l)=>{let s=0;for(let k=0;k<=Math.floor(lin);k++)s+=pois(k,l);return 1-s};
 // ---- kalkulator na żywo: oczekiwania z modelu skrócone do pozostałego czasu i poprawione tempem z boiska
-const LIVEOTW=new Set(),LIVEST={},LIVE_WAGA={gole:2,rozne:1,kartki:1.2,strzaly:.7,celne:.8},MECZ_MIN=94;
+const LIVEOTW=new Set(),LIVEST={},LIVE_WAGA={gole:2,rozne:1,kartki:1.2,strzaly:.7,celne:.8,faule:.8},MECZ_MIN=94;
 function liveStan(m){const k=m.h+"|"+m.g+"|"+m.data;if(!LIVEST[k])LIVEST[k]={min:45,gh:0,ga:0,rk:"gole",cel:"mecz",lin:2.5,kurs:"",kursq:"",oh:"",oa:"",sh:"",sa:""};return LIVEST[k]}
 function liveLicz(m,S){const L=lamFor(m,S.rk).l,mn=Math.min(Math.max(+S.min||0,0),MECZ_MIN),e=mn/MECZ_MIN,r=1-e,w=LIVE_WAGA[S.rk];
 const teraz=S.rk==="gole"?[+S.gh||0,+S.ga||0]:[+S.oh||0,+S.oa||0];
@@ -2583,7 +2831,7 @@ ${gole?`<div class="lvrow"><span class="m">Strzały do tej pory (opcjonalnie):</
 <div class="linia"><button data-lv="minus" aria-label="Zmniejsz linię">&minus;</button><span>${S.lin.toFixed(1)}</span><button data-lv="plus" aria-label="Zwiększ linię">+</button></div>
 <div class="kursl">Kurs na żywo: powyżej ${pole("kurs",S.kurs,"1.85",64)} poniżej ${pole("kursq",S.kursq,"1.95",64)}</div>
 <div class="lvwyn">${liveWyn(m,S)}</div>`}
-const RYN={gole:["Gole",3,"bramki"],rozne:["Rożne",5,"rozne"],kartki:["Kartki",7,"kartki"],strzaly:["Strzały",9,"strzaly"],celne:["Celne",11,"strzaly"]};
+const RYN={gole:["Gole",3,"bramki"],rozne:["Rożne",5,"rozne"],kartki:["Kartki",7,"kartki"],strzaly:["Strzały",9,"strzaly"],celne:["Celne",11,"strzaly"],faule:["Faule",13,"faule"]};
 const LABOTW=new Set(),LABST={},TABOTW=new Set(),TABST={};
 // ---- tabela zawodników: wiersze = zawodnicy, kolumny = ostatnie mecze drużyny
 const dkey=t=>{const[d,mo,y]=t.split(".");return +(y+mo+d)};
@@ -2757,6 +3005,7 @@ def zapisz_html(sciezka, mecze, n_forma, otworz=True, odswiez_url="", vapid_pub=
               .replace("__VAPID__", json.dumps(vapid_pub))
               .replace("__STAN__", json.dumps(STAN_DANYCH, ensure_ascii=False))
               .replace("__KAL__", json.dumps(KALIBRACJA))
+              .replace("__SPEC__", json.dumps(SPECJALNE, ensure_ascii=False))
               .replace("__BT__", '<a class="tab" href="backtest.html">Backtest</a>'
                        if os.path.exists(os.path.join(os.path.dirname(sciezka) or ".", "backtest.html")) else "")
               )
@@ -3084,11 +3333,23 @@ def uruchom(a, otworz=True):
                 lista = terminarz_pucharu(laduj_tekst, f"{TERMINARZ_FD[kod]}-{rok}", kod)
             except Exception:
                 continue
+            reszta = []
             for w in lista:
                 kh, kg = znajdz(w["HomeTeam"], idx), znajdz(w["AwayTeam"], idx)
                 if not kh or not kg:
                     continue
                 w["HomeTeam"], w["AwayTeam"] = idx[kh], idx[kg]
+                reszta.append((w["HomeTeam"], w["AwayTeam"]))
+            if kod not in PUCHARY and len(reszta) >= 0.8 * len(lista) and reszta:
+                try:
+                    sym = symuluj_sezon(kod, modele[kod], surowe[kod], reszta)
+                    if sym:
+                        SPECJALNE[kod] = sym
+                        lider = max(sym["tab"], key=lambda r: r[5])
+                        print(f"  {NAZWY.get(kod, kod)}: symulacja sezonu ({sym['pozostalo']} meczów) - "
+                              f"faworyt do mistrza {lider[0]} {lider[5]}%")
+                except Exception as e:
+                    print(f"  {NAZWY.get(kod, kod)}: symulacja sezonu - błąd ({e})")
                 k = (kod, normalizuj(w["HomeTeam"]), normalizuj(w["AwayTeam"]))
                 if k not in juz:
                     terminarz.append(w)
@@ -3217,9 +3478,10 @@ def uruchom(a, otworz=True):
         _s = sum(_p.values()) or 1
         p1x2 = [round(_p.get(n, 0) / _s * 100) for n in ("1 (gospodarz)", "X (remis)", "2 (gość)")]
         lab = {"lam": {"gole": [round(pr["lam_h"], 3), round(pr["lam_a"], 3)]},
-               "hh": [wiersz_lab(x, h) for x in forma_h], "ha": [wiersz_lab(x, g) for x in forma_g],
+               "hh": [wiersz_lab(x, h) for x in ostatnie_mecze(liga_h, h, 20)],
+               "ha": [wiersz_lab(x, g) for x in ostatnie_mecze(liga_g, g, 20)],
                "h2h": [wiersz_lab(x, h) for x in pr.get("h2h", [])[:10]]}
-        for co in ("rozne", "kartki", "strzaly", "celne"):
+        for co in ("rozne", "kartki", "strzaly", "celne", "faule"):
             if pr.get(co + "_h") is not None and pr.get(co + "_a") is not None:
                 lab["lam"][co] = [round(pr[co + "_h"], 3), round(pr[co + "_a"], 3)]
         mecz_html = {"liga": NAZWY.get(kod, kod), "data": w.get("Date", ""), "godz": w.get("Time", ""), "p1x2": p1x2,
