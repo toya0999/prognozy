@@ -2418,6 +2418,11 @@ th{font-size:11px;text-transform:uppercase;color:var(--mut);font-weight:600}
 .skrot{display:none;margin-top:6px;font-size:13px}.mecz.zw .skrot{display:block}.mecz.zw .wrap,.mecz.zw .info{display:none}
 .zwbar{display:flex;gap:6px;margin:0 0 10px}.fsum{cursor:pointer;font-weight:600;font-size:13px;color:var(--mut);margin-bottom:6px;list-style:none}
 .fsum::-webkit-details-marker{display:none}
+.ftog{display:flex;align-items:center;gap:10px;width:100%;background:none;border:0;padding:4px 0 8px;color:var(--txt);cursor:pointer;text-align:left;font:600 15px var(--cond)}
+.ftog span{white-space:nowrap}.ftog small{flex:1;min-width:0;color:var(--mut);font:500 12px Barlow,system-ui,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ftog i{font-style:normal;color:var(--mut);transition:transform .25s}.ftog[aria-expanded="false"] i{transform:rotate(-90deg)}
+.fbox{display:grid;grid-template-rows:1fr;transition:grid-template-rows .3s ease}.fbox.zw{grid-template-rows:0fr}
+.fin{overflow:hidden;min-height:0}.fbox.zw .fin{visibility:hidden;transition:visibility 0s .3s}
 @media(max-width:640px){
 header{position:static;padding:10px 12px}h1{font-size:16px;line-height:1.4}
 .filtry{gap:8px}.filtry label{flex:1 1 100%}.filtry input[type=range]{width:55%}.filtry select,.filtry input[type=search]{flex:1;min-width:0;max-width:100%}
@@ -2690,7 +2695,8 @@ body.intro .mecz:nth-of-type(n+6){animation-delay:.3s}
 <button class="tab" data-tab="stan">Stan danych</button><a class="tab" href="#" id="dzwonek">&#x1F514;</a></nav>
 <div class="kpi" id="kpi"></div>
 <div id="pushpanel" class="k" style="display:none;margin:8px 0;padding:12px;border:1px solid var(--lin);border-radius:10px;background:var(--bg);font-size:13px"></div>
-<details id="filtrDet" open><summary class="fsum">&#x2699;&#xFE0F; Filtry i sortowanie</summary>
+<button id="filtrTog" class="ftog" aria-expanded="true" aria-controls="filtrBox"><span>&#x2699;&#xFE0F; Filtry</span><small id="filtrInfo"></small><i aria-hidden="true">&#9662;</i></button>
+<div id="filtrBox" class="fbox"><div class="fin"><div id="filtrDet">
 <div class="filtry">
 <label>Min. prawd. <input type="range" id="min" min="50" max="95" value="60"> <b id="minv">60</b>%</label>
 <label>Min. forma <input type="range" id="minf" min="0" max="100" step="10" value="0"> <b id="minfv">0</b>%</label>
@@ -2709,12 +2715,12 @@ body.intro .mecz:nth-of-type(n+6){animation-delay:.3s}
 <label><input type="checkbox" id="razem"> wszystkie typy w jednej liście</label>
 <input type="search" id="szukaj" placeholder="Szukaj drużyny lub ligi">
 
-</div></details>
+</div></div>
 <div class="chipy" id="chipy">
 <button class="chip on" data-rk="">Wszystkie</button><button class="chip" data-rk="wynik">&#x1F3C6; Wynik</button>
 <button class="chip" data-rk="bramki">&#x26BD; Bramki</button><button class="chip" data-rk="rozne">&#x1F6A9; Rożne</button>
 <button class="chip" data-rk="kartki">&#x1F7E8; Kartki</button><button class="chip" data-rk="strzaly">&#x1F3AF; Strzały</button><button class="chip" data-rk="faule">&#x1F9B5; Faule</button></div>
-<div class="chipy" id="dni"></div></header>
+<div class="chipy" id="dni"></div></div></div></header>
 <main><p class="leg panel-ukryty">Forma = ile razy dany typ wszedł w ostatnich __N__ meczach drużyny (dla gościa z jego perspektywy). H2H = w bezpośrednich meczach z 5 sezonów. Kolory: zielony = częściej, pomarańczowy = rzadziej.</p>
 <details id="vb" open><summary>&#x1F48E; Value bety</summary>
 <div class="kform"><label><input type="checkbox" id="vpod"> uwzględnij podatek 12%</label>
@@ -3044,7 +3050,7 @@ taby.querySelectorAll("[data-tab]").forEach(x=>x.classList.toggle("on",x===b));
 const widoczne=new Set(PANELE[b.dataset.tab]||[]);
 for(const ids of Object.values(PANELE))ids.forEach(id=>document.getElementById(id).classList.toggle("panel-ukryty",!widoczne.has(id)));
 if(RYSUJ[b.dataset.tab])RYSUJ[b.dataset.tab]();
-{const bez=["td","an","spec"].includes(b.dataset.tab);filtrDet.style.display=dni.style.display=bez?"none":"";
+{const bez=["td","an","spec"].includes(b.dataset.tab);filtrDet.style.display=dni.style.display=filtrTog.style.display=filtrBox.style.display=bez?"none":"";
 chipy.style.display=bez||b.dataset.tab==="zaw"||(TRYB==="zaw"&&b.dataset.tab!=="mecze")?"none":""}
 if(b.dataset.tab==="mecze"||b.dataset.tab==="zaw"){const nowy=b.dataset.tab;if(nowy!==TRYB){TRYB=nowy;
 chipy.style.display=katL.style.display=TRYB==="zaw"?"none":"";if(TRYB==="zaw"){RK="";kat.value="";chipy.querySelectorAll("[data-rk]").forEach(c=>c.classList.toggle("on",c.dataset.rk===""))}rys()}}
@@ -3243,7 +3249,17 @@ const k=top.parentElement.dataset.mk;if(!k)return;PRZEL.has(k)?PRZEL.delete(k):P
 const zw=ZWIN_DOM!==PRZEL.has(k);top.parentElement.classList.toggle("zw",zw);top.querySelector(".strz").innerHTML=zw?"&#9656;":"&#9662;"});
 if(location.hostname==="localhost"||location.hostname==="127.0.0.1")setTimeout(()=>location.reload(),15*60*1000);
 for(const e of [min,minf,val,szukaj,sort,razem,kat,liga])e.addEventListener("input",rys);wczytaj();rys();kupon();generuj();
-if(innerWidth<=640){filtrDet.open=false;vb.open=false;gen.open=false}
+if(innerWidth<=640){vb.open=false;gen.open=false}
+// zwijany pasek filtrów (stan zapamiętany w przeglądarce)
+(()=>{let zw;try{zw=localStorage.getItem("filtryZw")}catch(e){}zw=zw==null?innerWidth<=640:zw==="1";
+const ustaw=z=>{filtrBox.classList.toggle("zw",z);filtrTog.setAttribute("aria-expanded",!z);try{localStorage.setItem("filtryZw",z?"1":"0")}catch(e){}};
+ustaw(zw);filtrTog.addEventListener("click",()=>ustaw(!filtrBox.classList.contains("zw")));
+const info=()=>{const c=[];const ch=chipy.querySelector(".chip.on");if(ch&&ch.dataset.rk)c.push(ch.textContent.trim());
+const d=dni.querySelector(".chip.on");if(d&&d.dataset.dz)c.push(d.textContent.replace(/ *[(].*[)]/,"").trim());
+if(typeof TYLKO_UL!=="undefined"&&TYLKO_UL)c.push("ulubione");if(liga.value)c.push(liga.value);if(+min.value!==60)c.push("min "+min.value+"%");
+if(+minf.value)c.push("forma "+minf.value+"%");if(val.checked)c.push("tylko VALUE");if(kat.value)c.push(kat.options[kat.selectedIndex].text);if(szukaj.value)c.push("„"+szukaj.value+"”");
+filtrInfo.textContent=c.length?c.join(" · "):"wszystkie mecze i typy"};
+["click","input","change"].forEach(ev=>document.addEventListener(ev,()=>setTimeout(info,0)));info()})();
 if("serviceWorker" in navigator&&location.protocol.startsWith("http"))navigator.serviceWorker.register("sw.js").catch(()=>{});
 const VAPID=__VAPID__;
 const b64=s=>{const p="=".repeat((4-s.length%4)%4),r=atob((s+p).replace(/-/g,"+").replace(/_/g,"/"));return Uint8Array.from([...r].map(c=>c.charCodeAt(0)))};
