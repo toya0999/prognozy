@@ -1,26 +1,25 @@
-import json,urllib.request,time
-def g(u):
-    time.sleep(.6)
-    try:
-        r=urllib.request.Request(u,headers={"User-Agent":"Mozilla/5.0"})
-        return json.load(urllib.request.urlopen(r,timeout=25))
-    except Exception as e: return {"_err":str(e)[:80]}
-S="https://site.api.espn.com/apis/site/v2/sports/soccer/"; C="https://sports.core.api.espn.com/v2/sports/soccer/leagues/"
-for l in "eng.1 eng.2 esp.1 ita.1 ger.1 fra.1 ned.1 por.1 bel.1 tur.1 sco.1 pol.1 bra.1 arg.1 uefa.champions".split():
-    j=g(S+l+"/injuries"); x=j.get("injuries"); n=sum(len(t.get("injuries",[])) for t in x) if x else x
-    t=g(S+l+"/teams"); ts=[q["team"] for q in t.get("sports",[{}])[0].get("leagues",[{}])[0].get("teams",[])]
-    out=[]
-    for q in ts[:3]:
-        r=g(f"{S}{l}/teams/{q['id']}/roster"); a=r.get("athletes") or []
-        inj=[(p.get("displayName"),json.dumps(p.get("injuries"))[:200],(p.get("status")or{}).get("name")) for p in a if p.get("injuries") or (p.get("status")or{}).get("type") not in(None,"active")]
-        out.append((q["displayName"],len(a),len(inj),inj[:2]))
-    c=g(f"{C}{l}/teams/{ts[0]['id']}/injuries") if ts else None
-    print("##",l,"inj:",n,j.get("_err"),"| roster",out,"| core",str(c)[:160],flush=True)
-    if n: print(json.dumps(x[0])[:900])
-f=g("https://fantasy.premierleague.com/api/bootstrap-static/")
-e=[p for p in f.get("elements",[]) if p.get("news")]
-print("FPL",f.get("_err"),len(f.get("elements",[])),len(e),[(p["first_name"],p["second_name"],p["web_name"],p["team"],p["status"],p["news"],p["chance_of_playing_next_round"],p["news_added"]) for p in e[:6]])
-print([ (t["id"],t["name"]) for t in f.get("teams",[])])
-j=g(S+"eng.1/scoreboard"); ev=[x["id"] for x in j.get("events",[])][:1]
-for i in ev:
-    s=g(S+"eng.1/summary?event="+i); print("summary",list(s), json.dumps(s.get("injuries"))[:300])
+import json
+from collections import defaultdict
+raw=json.load(open("cache_api.json"))
+w=lambda v: v[1] if isinstance(v,list) and len(v)==2 else (v.get("d") or v.get("v") or v.get("dane") if isinstance(v,dict) and "_info" not in v else v)
+T=defaultdict(dict); n=0
+for k,v in raw.items():
+    if not k.startswith("espn|pl3|"): continue
+    d=w(v)
+    if not isinstance(d,dict) or "_info" not in d: continue
+    n+=1
+    for t,b in d.items():
+        if t!="_info": T[t][(d["_info"].get("data"),k)]={i:(x["min"],x.get("sh"),x.get("fc")) for i,x in b["gracze"].items()}
+print("START meczow",n,"druzyn",len(T),"probka",list(raw.items())[0][0])
+R=defaultdict(lambda:[0,0,0])
+for t,M in T.items():
+    s=[M[k] for k in sorted(M)]
+    for j in range(6,len(s)):
+        przed=s[max(0,j-10):j][::-1]
+        for p in {q for m in przed for q in m}:
+            wy=[m[p][0] for m in przed if p in m]
+            if len(wy)<3 or sum(x>=45 for x in wy[:5])<3: continue
+            k=0
+            while p not in przed[k]: k+=1
+            r=R[min(k,6)]; r[0]+=1; r[1]+=p in s[j]; r[2]+= p in s[j] and s[j][p][0]>=45
+for k,r in sorted(R.items()): print(f"KONIEC opuscil {k} ostatnich: {r[0]} przypadkow, zagral {100*r[1]/r[0]:.0f}%, 45+ min {100*r[2]/r[0]:.0f}%")

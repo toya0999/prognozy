@@ -13,4 +13,12 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - run: pip install pywebpush
+      - uses: actions/cache/restore@v4
+        with:
+          path: |
+            cache_api.json
+            historia.json
+          key: cache-api-${{ github.run_id }}
+          restore-keys: cache-api-
       - run: python probe.py
