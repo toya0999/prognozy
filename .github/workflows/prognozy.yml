@@ -2,11 +2,10 @@ name: Prognozy
 
 on:
   schedule:
-    # Godziny polskie (harmonogram odświeżony 03.12): tydzień 8, 18, 23; weekend 10, 13, 16, 18, 20, 23.
-    # GitHub liczy w UTC, a Polska ma czas zimowy/letni, więc startujemy w obu wariantach,
-    # a krok "czas" przepuszcza tylko właściwą godzinę.
-    - cron: "5 6,7,16,17,21,22 * * 1-5"
-    - cron: "5 8,9,11,12,14,15,16,17,18,19,21,22 * * 0,6"
+    # Godziny polskie: tydzień 8, 18, 23; weekend 10, 13, 16, 18, 20, 23.
+    # GitHub potrafi spóźniać się z harmonogramem o kilka godzin, więc sprawdzamy co godzinę,
+    # a krok "czas" buduje stronę, jeśli od ostatniej zaplanowanej godziny jeszcze jej nie zbudowano.
+    - cron: "23 * * * *"
   workflow_dispatch:          # przycisk "Run workflow" = ręczne odświeżenie
 
 permissions:
@@ -16,7 +15,7 @@ permissions:
 
 concurrency:
   group: pages
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   czas:
@@ -26,16 +25,28 @@ jobs:
     steps:
       - id: c
         env:
-          TZ: Europe/Warsaw
           ZDARZENIE: ${{ github.event_name }}
+          ADRES: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/czas.txt
         run: |
-          H=$(date +%-H); D=$(date +%u)
-          if [ "$D" -ge 6 ]; then GODZ="10 13 16 18 20 23"; else GODZ="8 18 23"; fi
-          OK=false
-          [ "$ZDARZENIE" != "schedule" ] && OK=true
-          for g in $GODZ; do [ "$H" = "$g" ] && OK=true; done
-          echo "Godzina w Polsce: $H (dzień $D), plan: $GODZ -> uruchamiam: $OK"
-          echo "ok=$OK" >> "$GITHUB_OUTPUT"
+          python3 - <<'PY'
+          import datetime, os, random, urllib.request, zoneinfo
+          tz = zoneinfo.ZoneInfo("Europe/Warsaw")
+          teraz = datetime.datetime.now(tz)
+          plan = lambda d: [10, 13, 16, 18, 20, 23] if d.weekday() >= 5 else [8, 18, 23]
+          sloty = [datetime.datetime(d.year, d.month, d.day, g, tzinfo=tz)
+                   for d in (teraz.date() - datetime.timedelta(days=1), teraz.date()) for g in plan(d)]
+          slot = max(t for t in sloty if t <= teraz)
+          try:
+              txt = urllib.request.urlopen(f"{os.environ['ADRES']}?r={random.random()}", timeout=20).read().decode().strip()
+              ostatnio = datetime.datetime.fromisoformat(txt)
+          except Exception as e:
+              ostatnio = None
+          ok = os.environ["ZDARZENIE"] != "schedule" or ostatnio is None or ostatnio < slot
+          print(f"Teraz {teraz:%d.%m %H:%M}, ostatnia zaplanowana godzina {slot:%d.%m %H:%M}, "
+                f"ostatnia budowa {ostatnio:%d.%m %H:%M} -> uruchamiam: {ok}" if ostatnio else
+                f"Teraz {teraz:%d.%m %H:%M}, brak znacznika budowy -> uruchamiam: {ok}")
+          open(os.environ["GITHUB_OUTPUT"], "a").write(f"ok={'true' if ok else 'false'}\n")
+          PY
   build:
     needs: czas
     if: needs.czas.outputs.ok == 'true'
@@ -64,6 +75,7 @@ jobs:
           if [ -s historia.json ]; then cp historia.json strona/; else curl -sf -o strona/historia.json "https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/historia.json" || true; fi
           cp PAUZA.html strona/index.html
           cp PAUZA.html strona/rozliczenie.html
+          date -Iseconds > strona/czas.txt
           ls -la strona
       - name: Generuj strone
         if: hashFiles('PAUZA') == ''
@@ -76,6 +88,7 @@ jobs:
           python prognozy_pilka.py --dni 3 --max-proc 85 --nie-otwieraj --kursy-co 48 --backtest 200 \
             --html strona/index.html \
             --odswiez-url "https://github.com/${{ github.repository }}/actions/workflows/prognozy.yml"
+          date -Iseconds > strona/czas.txt
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

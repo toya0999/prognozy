@@ -735,6 +735,98 @@ def mieszaj_z_rynkiem(pr, kursy):
     pr["lam_a"] = w * pr["lam_a"] + (1 - w) * m[1]
 
 
+NAUKA = {}   # rynek -> punkty poprawki z PRAWDZIWYCH rozliczeń (uczone raz w tygodniu)
+
+
+def _interp(pkt, p):
+    if p <= pkt[0][0]:
+        return min(0.99, max(0.01, p + (pkt[0][1] - pkt[0][0])))
+    if p >= pkt[-1][0]:
+        return min(0.99, max(0.01, p + (pkt[-1][1] - pkt[-1][0])))
+    for (x1, y1), (x2, y2) in zip(pkt, pkt[1:]):
+        if x1 <= p <= x2:
+            return min(0.99, max(0.01, y1 + (y2 - y1) * (p - x1) / ((x2 - x1) or 1)))
+    return p
+
+
+def naucz(p, rk):
+    """Poprawka z nauki tygodniowej (jak naprawdę wchodziły typy z tego rynku)."""
+    pkt = NAUKA.get(rk)
+    return _interp(pkt, p) if pkt else p
+
+
+def ucz_sie(cache, historia, dni=7, min_typow=150):
+    """Raz w tygodniu: porównuje obiecane procenty z tym, co weszło, i uczy poprawkę dla każdego rynku.
+    Zabezpieczenia: duża próba, wygładzanie, max 10 pkt proc. poprawki i 5 pkt zmiany na tydzień,
+    a poprawka wchodzi tylko wtedy, gdy poprawia wynik na najnowszych typach, których nie widziała."""
+    st = cache.get("nauka|stan") or {"data": None, "krzywe": {}, "dziennik": []}
+    dzis = date.today()
+    if st.get("data") and (dzis - date.fromisoformat(st["data"])).days < dni:
+        NAUKA.update({k: [tuple(x) for x in v] for k, v in st.get("krzywe", {}).items()})
+        cache.set("nauka|stan", st)                      # odświeżamy datę, żeby sprzątanie jej nie usunęło
+        return st
+    stare = {k: [tuple(x) for x in v] for k, v in st.get("krzywe", {}).items()}
+    grupy = {}
+    for e in historia.values():
+        if "wynik" not in e:
+            continue
+        for t in e.get("typy", []):
+            p0 = t.get("p0", t.get("p"))
+            if t.get("traf") is None or t.get("zwrot") or not p0 or not t.get("rk"):
+                continue
+            grupy.setdefault(t["rk"], []).append((start_meczu(e) or datetime.min, float(p0), 1 if t["traf"] else 0))
+
+    def krzywa(dane, stara):
+        pkt = []
+        for od in range(30, 100, 10):
+            b = [(p, t) for _, p, t in dane if od / 100 <= p < (od + 10) / 100]
+            if len(b) < 25:
+                continue
+            sr_ = sum(p for p, _ in b) / len(b)
+            fakt = sum(t for _, t in b) / len(b)
+            y = (fakt * len(b) + sr_ * 80) / (len(b) + 80)             # wygładzenie
+            y = min(sr_ + 0.10, max(sr_ - 0.10, y))                       # max 10 pkt poprawki
+            poprz = _interp(stara, sr_) if stara else sr_
+            y = min(poprz + 0.05, max(poprz - 0.05, y))                   # max 5 pkt zmiany na tydzień
+            pkt.append((round(sr_, 4), round(y, 4)))
+        return pkt if len(pkt) >= 2 else None
+
+    brier = lambda dane, f: sum((f(p) - t) ** 2 for _, p, t in dane) / len(dane)
+    nowe, zmiany = {}, []
+    for rk, xs in sorted(grupy.items()):
+        if len(xs) < min_typow:
+            continue
+        xs.sort()
+        ciecie = int(len(xs) * 0.7)
+        trening, test = xs[:ciecie], xs[ciecie:]
+        k_tr = krzywa(trening, stare.get(rk))
+        obiec = sum(p for _, p, _ in xs) / len(xs) * 100
+        weszlo = sum(t for _, _, t in xs) / len(xs) * 100
+        b0 = brier(test, lambda p: p)
+        b1 = brier(test, lambda p: _interp(k_tr, p)) if k_tr else b0
+        if k_tr and b1 < b0 - 0.0003:
+            k = krzywa(xs, stare.get(rk))
+            if k:
+                nowe[rk] = k
+                przes = sum(_interp(k, p) - p for _, p, _ in xs) / len(xs) * 100
+                zmiany.append({"rk": rk, "n": len(xs), "obiec": round(obiec, 1), "weszlo": round(weszlo, 1),
+                               "przes": round(przes, 1), "decyzja": "poprawka"})
+                continue
+        zmiany.append({"rk": rk, "n": len(xs), "obiec": round(obiec, 1), "weszlo": round(weszlo, 1),
+                       "przes": 0, "decyzja": "bez zmian"})
+    for rk, xs in grupy.items():
+        if len(xs) < min_typow:
+            zmiany.append({"rk": rk, "n": len(xs), "decyzja": "za mało typów"})
+    st = {"data": dzis.isoformat(), "krzywe": nowe,
+          "dziennik": ([{"data": dzis.strftime("%d.%m.%Y"), "zmiany": zmiany}] + st.get("dziennik", []))[:12]}
+    cache.set("nauka|stan", st)
+    NAUKA.clear()
+    NAUKA.update({k: [tuple(x) for x in v] for k, v in nowe.items()})
+    print(f"  Nauka tygodniowa: poprawka dla {len(nowe)} rynków "
+          f"({', '.join(f'{z['rk']} {z['przes']:+.1f} pkt' for z in zmiany if z['decyzja'] == 'poprawka') or 'brak'})")
+    return st
+
+
 def kalibruj(p, rk):
     """Poprawia prawdopodobieństwo według tego, jak takie typy wchodziły w backteście."""
     if not MODEL["kalibracja"]:
@@ -1157,9 +1249,10 @@ def typy_z_wystepow(h, g, dane):
                         break
                     seria += 1
                 if p >= p_min or seria >= seria_min:
-                    p = min(p, 0.97)
+                    p0 = min(p, 0.97)
+                    p = min(naucz(p0, "zaw"), 0.97)
                     typy_zaw.append({
-                        "kat": "zaw", "rk": "zaw", "typ": f"{imie} ({t['name']}): {nazwa}", "p": round(p * 100, 1),
+                        "kat": "zaw", "rk": "zaw", "typ": f"{imie} ({t['name']}): {nazwa}", "p": round(p * 100, 1), "p0": round(p0, 4),
                         "kurs": round(1 / p, 2), "rynek": None, "value": False,
                         "fh": [sum(traf), len(traf)] if strona == "H" else [0, 0],
                         "fg": [sum(traf), len(traf)] if strona == "A" else [0, 0],
@@ -1439,7 +1532,7 @@ def espn_mecze(cache, kod, dzien):
 
 
 def espn_statystyki(cache, kod, ev_id, j=None):
-    k = f"espn|st|{ev_id}"
+    k = f"espn|st2|{ev_id}"          # st2: poprawiony odczyt strzałów (wcześniej nadpisywały je karne)
     st = cache.get(k)
     if st:
         return st
@@ -1451,25 +1544,18 @@ def espn_statystyki(cache, kod, ev_id, j=None):
     st = {}
     for t in (j.get("boxscore") or {}).get("teams", []):
         strona = "H" if t.get("homeAway") == "home" else "A"
+        # dokładne nazwy statystyk ESPN (np. "penaltyKickShots" nie może nadpisać strzałów)
+        mapa = {"woncorners": "C", "foulscommitted": "F", "yellowcards": "Y", "redcards": "R",
+                "totalshots": "S", "shotsontarget": "ST"}
+        mapa_et = {"corner kicks": "C", "fouls": "F", "yellow cards": "Y", "red cards": "R",
+                   "shots": "S", "shots on target": "ST", "on target": "ST", "on goal": "ST"}
         for s_ in t.get("statistics", []):
-            n = f'{s_.get("name", "")} {s_.get("label", "")}'.lower()
+            kl = mapa.get(str(s_.get("name", "")).lower()) or mapa_et.get(str(s_.get("label", "")).strip().lower())
+            if not kl:
+                continue
             try:
                 v = float(str(s_.get("displayValue", "")).split()[0].replace("%", ""))
             except (ValueError, IndexError):
-                continue
-            if "corner" in n:
-                kl = "C"
-            elif "foul" in n:
-                kl = "F"
-            elif "yellow" in n:
-                kl = "Y"
-            elif "red" in n and "card" in n:
-                kl = "R"
-            elif "ontarget" in n.replace(" ", "") or "on goal" in n or "on target" in n:
-                kl = "ST"
-            elif ("shots" in n or "totalshots" in n) and "blocked" not in n and "off" not in n:
-                kl = "S"
-            else:
                 continue
             st[("H" if strona == "H" else "A") + kl] = int(v)
     if st:
@@ -1536,6 +1622,62 @@ def uzupelnij_z_espn(cache, kod, mecze, dni_wstecz=150):
                     kand[0][kol] = str(st[kol])
             uzup += 1
     return uzup
+
+
+def napraw_strzaly(historia, surowe, cache, limit=400):
+    """Jednorazowo: ponowne rozliczenie typów na strzały (stary odczyt z ESPN brał strzały z karnych)."""
+    czy_strz = lambda sp: sp and (sp[0] in ("strzaly", "celne") or (sp[0] == "dr" and sp[1] in ("strzaly", "celne")))
+    import re
+    wz = re.compile(r"^(?:(.+?): )?(strzały celne|strzały) (powyżej|poniżej) ([0-9.]+)$", re.I)
+
+    def spec_z_tekstu(e, t):          # skrócone wpisy nie mają "spec" - odtwarzamy go z nazwy typu
+        m = wz.match(t.get("typ", ""))
+        if not m:
+            return None
+        co = "celne" if "celne" in m.group(2).lower() else "strzaly"
+        zn, lin = (">" if m.group(3).lower() == "powyżej" else "<"), float(m.group(4))
+        if not m.group(1):
+            return (co, zn, lin)
+        strona = "H" if m.group(1) == e.get("hp") else "A" if m.group(1) == e.get("gp") else None
+        return ("dr", co, zn, lin, strona) if strona else None
+    ile, zmienione, pobrane = 0, 0, 0
+    for e in historia.values():
+        if e.get("strz2") or "wynik" not in e:
+            continue
+        typy_s = []
+        for t in e.get("typy", []):
+            sp = t.get("spec") or (spec_z_tekstu(e, t) if t.get("rk") == "strzaly" else None)
+            if czy_strz(sp):
+                typy_s.append((t, sp))
+        if not typy_s:
+            e["strz2"] = 1
+            continue
+        wiersz = None
+        for x, _ in surowe.get(e["kod"], []):
+            if (x.get("Date") and data_meczu(x).strftime("%d/%m/%Y") == e["data"]
+                    and normalizuj(x["HomeTeam"]) == normalizuj(e["h"]) and normalizuj(x["AwayTeam"]) == normalizuj(e["g"])
+                    and num(x, "HS") is not None):
+                wiersz = dict(x)
+                break
+        if wiersz is None and (e.get("zrodlo") or "ESPN").startswith("ESPN") and e["kod"] in ESPN_LIGI:
+            if pobrane >= limit:
+                continue                      # dokończymy przy następnym odświeżeniu
+            pobrane += 1
+            try:
+                wiersz = wynik_espn(cache, e)
+            except Exception:
+                wiersz = None
+        if wiersz and num(wiersz, "HS") is not None:
+            wiersz["HomeTeam"], wiersz["AwayTeam"] = e["h"], e["g"]
+            for t, sp in typy_s:
+                r = trafia(wiersz, e["h"], tuple(sp))
+                if r is not None and r != t.get("traf"):
+                    t["traf"] = r
+                    zmienione += 1
+        e["strz2"] = 1
+        ile += 1
+    if ile:
+        print(f"  Naprawa rozliczeń strzałów: sprawdzono {ile} meczów, poprawiono {zmienione} typów (ESPN: {pobrane} zapytań)")
 
 
 def espn_id_rozegranego(cache, e):
@@ -1815,7 +1957,7 @@ def zapisz_historie(historia, sciezka):
                 if datetime.strptime(v["data"], "%d/%m/%Y") >= granica}
     for v in historia.values():          # rozliczone mecze: tylko to, co potrzebne do statystyk (mniejszy plik)
         if v.get("koniec"):
-            v["typy"] = [{k: t[k] for k in ("typ", "p", "kurs", "rk", "traf", "k0", "v0") if k in t}
+            v["typy"] = [{k: t[k] for k in ("typ", "p", "p0", "kurs", "rk", "traf", "k0", "v0", "zwrot") if k in t}
                          for t in v["typy"] if t.get("traf") is not None]
     with open(sciezka, "w", encoding="utf-8") as f:
         json.dump(historia, f, ensure_ascii=False)
@@ -2427,6 +2569,9 @@ th{text-transform:none;font-size:12px;letter-spacing:0}
 .sptab td.pc span{display:inline-block;min-width:58px;padding:2px 6px;border-radius:6px;background:linear-gradient(90deg,var(--k) var(--w),transparent var(--w));}
 .sptab td.pc.g{--k:rgba(47,168,107,.45)}.sptab td.pc.b{--k:rgba(127,179,232,.4)}.sptab td.pc.r{--k:rgba(224,90,71,.45)}.sptab td.pc0{color:var(--mut)}
 .zsub{margin:4px 0 12px}
+.nauh{font:700 20px var(--cond);margin:18px 0 4px}.naud{margin:10px 0}.nautab{width:100%;border-collapse:collapse;font-size:14px;margin-top:6px}
+.nautab th{font-size:11px;color:var(--mut);text-align:left;padding:4px 6px}.nautab td{padding:6px;border-top:1px solid var(--lin)}
+.nautab td.nm{color:#E05A47;font-weight:700}.nautab td.np{color:#2FA86B;font-weight:700}
 .top3{background:var(--card);border:1px solid var(--lin);border-top:3px solid var(--amber);border-radius:14px;padding:12px 16px;margin:0 0 14px}
 .top3-h{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px}.top3-h h3{margin:0;font:700 20px var(--cond)}
 .top3-pr{display:inline-block;font:700 13px var(--cond);background:var(--amber);color:#0E1A2B;border-radius:6px;padding:1px 6px;margin-right:6px;vertical-align:2px}
@@ -2828,6 +2973,13 @@ const d=e.target.closest("[data-ser]");if(d){SER[d.dataset.ser]=d.dataset.ser===
 const z=e.target.closest("[data-zsub]");if(z){ZSUB=z.dataset.zsub;rys();return}
 const t3=e.target.closest("[data-top3]");if(t3){TOP3=t3.dataset.top3;const el=document.querySelector(".top3");if(el)el.outerHTML=top3HTML();return}});
 const STAN=__STAN__;
+const RK_N={wynik:"Wynik",bramki:"Bramki",rozne:"Rożne",kartki:"Kartki",strzaly:"Strzały",faule:"Faule",zaw:"Zawodnicy",inne:"Inne"};
+function nauHTML(N){if(!N||!N.dziennik||!N.dziennik.length)return'<h3 class="nauh">Nauka modelu</h3><p class="m">Pierwsza nauka odbędzie się przy najbliższym odświeżeniu.</p>';
+const nast=(()=>{const d=new Date(N.data);d.setDate(d.getDate()+7);return d.toLocaleDateString("pl")})();
+return`<h3 class="nauh">Nauka modelu</h3><p class="m">Raz w tygodniu program porównuje obiecane procenty z tym, co naprawdę weszło, i poprawia rynki, które się myliły. Poprawka wchodzi tylko, gdy sprawdza się na najnowszych typach. Następna nauka: ${nast}.</p>
+${N.dziennik.slice(0,4).map(w=>`<div class="naud"><b>${w.data}</b><table class="nautab"><tr><th>Rynek</th><th>Typów</th><th>Obiecane</th><th>Weszło</th><th>Zmiana</th></tr>
+${w.zmiany.map(z=>`<tr><td>${RK_N[z.rk]||z.rk}</td><td>${z.n}</td><td>${z.obiec!=null?z.obiec+"%":"&ndash;"}</td><td>${z.weszlo!=null?z.weszlo+"%":"&ndash;"}</td>
+<td class="${z.decyzja==="poprawka"?(z.przes<0?"nm":"np"):""}">${z.decyzja==="poprawka"?(z.przes>0?"+":"")+z.przes+" pkt":z.decyzja}</td></tr>`).join("")}</table></div>`).join("")}`}
 // zakładki
 const PANELE={mecze:["lista"],zaw:["lista"],vb:["vb"],gen:["gen"],stan:["stan"],td:["td"],an:["an"],spec:["spec"]};
 const RYSUJ={td:()=>td.innerHTML=tdHTML(),an:()=>an.innerHTML=anHTML(),spec:()=>spec.innerHTML=specHTML()};
@@ -2853,12 +3005,13 @@ kpi.innerHTML=`<span><b>${D.length}</b>${odm(D.length,"mecz","mecze","meczów")}
 (()=>{const z=(ok,t)=>`<span class="${ok?"ok":"zle"}">${ok?"&#10003;":"&#10007;"}</span> ${t}`;
 const L=Object.entries(STAN.ligi||{}).sort((a,b)=>b[1]-a[1]).map(([l,n])=>`${l}: ${n}`).join(", ")||"brak meczów";
 stan.innerHTML=`<div class="k"><h3 style="margin:0 0 10px;font-family:var(--cond);font-size:22px">Stan danych</h3>
-<p class="m">Co się pobrało przy ostatnim odświeżeniu (${STAN.czas}). Strona odświeża się sama co 3 godziny.</p>
+<p class="m">Co się pobrało przy ostatnim odświeżeniu (${STAN.czas}). Strona odświeża się sama: w tygodniu o 8, 18 i 23, w weekend o 10, 13, 16, 18, 20 i 23.</p>
 <div class="stan-g">
 <div><b>${D.length}</b>meczów w najbliższych dniach<br><span class="m">${L}</span></div>
 <div><b>${STAN.baza??0}</b>rozliczonych meczów w bazie<br><span class="m">${STAN.czeka??0} czeka na wynik</span></div>
 <div><b>${STAN.kal?"włączona":"wyłączona"}</b>kalibracja procentów<br><span class="m">${STAN.kal?"procenty poprawione według tego, jak typy naprawdę wchodziły w backteście":"poprawka nie pomagała, więc procenty są prosto z modelu"}</span></div>
 </div>
+${nauHTML(STAN.nauka)}
 </div>`})();
 // ===== Sprawdź własną linię =====
 const KAL=__KAL__;const SPEC=__SPEC__;
@@ -3510,6 +3663,16 @@ def uruchom(a, otworz=True):
             if slug:
                 wyniki_fd[kod] = wyniki_fixturedownload(laduj_tekst, f"{slug}-{rok_fd}")
         rozlicz_historie(historia, surowe, wyniki_fd, af, cache)
+        try:
+            napraw_strzaly(historia, surowe, cache)
+        except Exception as e:
+            print(f"  Naprawa rozliczeń strzałów: błąd ({e})")
+    nauka = None
+    if MODEL["kalibracja"]:
+        try:
+            nauka = ucz_sie(cache, historia)
+        except Exception as e:
+            print(f"  Nauka tygodniowa: błąd ({e})")
     wiersze_out, mecze_html = [], []
     for w in terminarz:
         kod = w["Div"]
@@ -3602,7 +3765,8 @@ def uruchom(a, otworz=True):
             # typy drużynowe podpisane nazwą drużyny, np. "Arsenal: rożne powyżej 5.5"
             nazwa = nazwa.replace("Gospodarz:", f"{h_pokaz}:", 1).replace("Gość:", f"{g_pokaz}:", 1)
             rk = rynek_kat(spec)
-            p = kalibruj(p, rk)
+            p0 = kalibruj(p, rk)
+            p = naucz(p0, rk)
             proc = p * 100
             kurs_rynku, buk = kursy.get(klucz, (None, None)) if klucz else (None, None)
             jest_value = bool(kurs_rynku and p * kurs_rynku > a.value_prog and not pr.get("z_kursow"))
@@ -3623,7 +3787,7 @@ def uruchom(a, otworz=True):
                                 "TAK" if jest_value else "", txt(sh), txt(sg), txt(s2)])
             mecz_html["typy"].append({"kat": kat, "rk": rk, "typ": nazwa, "p": round(proc, 1), "kurs": round(1 / p, 2),
                                       "rynek": kurs_rynku, "buk": None,   # nazw bukmacherów nie pokazujemy (strona jest publiczna)
-                                      "value": jest_value, "spec": list(spec),
+                                      "value": jest_value, "spec": list(spec), "p0": round(p0, 4),
                                       "fh": list(sh), "fg": list(sg), "h2h": list(s2)})
         poprz = {t["typ"]: t for t in historia.get(f'{kod}|{w.get("Date", "")}|{h_pokaz}|{g_pokaz}', {}).get("typy", [])}
         for x in mecz_html["typy"]:
@@ -3648,7 +3812,7 @@ def uruchom(a, otworz=True):
             mecz_html["typy"] += zaw
         zapamietaj_typy(historia, kod, w, h, g, h_pokaz, g_pokaz, [
             {"typ": x["typ"], "p": round(x["p"] / 100, 4), "kurs": x["rynek"], "rk": x["rk"], "spec": x["spec"],
-             "v": x["value"]}
+             "v": x["value"], "p0": x.get("p0", round(x["p"] / 100, 4))}
             for x in mecz_html["typy"] if x.get("spec")])
 
     if ESPN_ZAW["licznik"]:
@@ -3706,7 +3870,8 @@ def uruchom(a, otworz=True):
             "af_used": af.uzyte if af else None, "af_left": getattr(af, "pozostalo", None) if af else None,
             "zaw": zaw, "baza": sum(1 for e in historia.values() if "wynik" in e),
             "czeka": sum(1 for e in historia.values() if "wynik" not in e), "kal": bool(KALIBRACJA),
-            "wczoraj": [sum(1 for t in roz if t["traf"]), len(roz)] if roz else None, "bledy": bledy[:15]})
+            "wczoraj": [sum(1 for t in roz if t["traf"]), len(roz)] if roz else None, "bledy": bledy[:15],
+            "nauka": nauka})
         k_v = vapid_klucze(cache)
         zapisz_html(a.html, [m for m in mecze_html if m["typy"]], a.forma,
                     otworz and not a.nie_otwieraj, a.odswiez_url, k_v["pub"] if k_v else "")
