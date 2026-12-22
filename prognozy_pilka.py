@@ -2486,7 +2486,7 @@ th{font-size:11px;text-transform:uppercase;color:var(--mut);font-weight:600}
 .zbb{display:inline-flex;align-items:center;gap:10px;background:none;border:0;padding:4px 0;margin:0;color:var(--txt);font:inherit;font-family:var(--cond);font-weight:700;cursor:pointer;text-align:left}
 .zbb i{font-style:normal;font-size:14px;color:var(--mut);transition:transform .2s;padding:0 4px}.zbb[aria-expanded="false"] i{transform:rotate(-90deg)}
 .zbh>.zbb{font-size:18px}.tdtop .zbb{padding:4px 2px}.top3.zbz .seg{display:none!important}.top3.zbz{padding-bottom:8px}
-#mkTxt{width:100%;font:15px/1.45 Barlow,system-ui,sans-serif;padding:10px 12px;border-radius:10px;border:1px solid var(--lin);background:var(--bg);color:var(--txt);resize:vertical}
+body:has(#moje:not(.panel-ukryty)) #kbtn{display:none}#mkTxt{width:100%;font:15px/1.45 Barlow,system-ui,sans-serif;padding:10px 12px;border-radius:10px;border:1px solid var(--lin);background:var(--bg);color:var(--txt);resize:vertical}
 .mkbtn{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.mkbtn .kbt{cursor:pointer}.nowe .np{color:var(--win)}.nowe .nm{color:var(--loss)}
 .mksum{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:10px}.mksum small,.mkkw small{display:block;color:var(--mut);font-size:12px}.mksum b{font:700 26px/1.2 var(--cond)}
 .mkwyk{width:100%;height:100px;margin-bottom:12px}.mkk.wyg{border-color:var(--win)}.mkk.prz{border-color:var(--loss)}
@@ -2923,6 +2923,7 @@ const zbUstaw=()=>document.querySelectorAll("[data-zb]").forEach(b=>{const z=ZB.
 document.addEventListener("click",e=>{const b=e.target.closest("[data-zbt]");if(!b)return;const k=b.dataset.zbt;ZB.has(k)?ZB.delete(k):ZB.add(k);
 b.setAttribute("aria-expanded",!ZB.has(k));zbUstaw();try{localStorage.setItem("zwiniete",JSON.stringify([...ZB].filter(x=>!x.startsWith("td")&&!x.startsWith("s|"))))}catch(e){}});
 document.addEventListener("DOMContentLoaded",()=>{zbUstaw();new MutationObserver(zbUstaw).observe(document.querySelector("main"),{childList:true,subtree:true})});
+const odm=(n,a,b,c)=>n===1?a:(n%10>=2&&n%10<=4&&(n%100<10||n%100>=20)?b:c);
 let RK="",DZIEN="",TYLKO_UL=false,UL=new Set(),TRYB="mecze";   // TRYB: zakładka Mecze albo Zawodnicy
 try{UL=new Set(JSON.parse(localStorage.getItem("ulubione")||"[]"))}catch(e){}
 const mkey=m=>m.h+"|"+m.g+"|"+m.data;
@@ -3157,18 +3158,27 @@ const s1=mkSim(h,m.h),s2=mkSim(g,m.g);if(s1<.45||s2<.45)continue;if(s1+s2>bs+.00
 const MK_CO=[["zle",/spalon|aut(y|ow)\\b|posiadani|rzuty karne|rzut karny|parad|podan/],["celne",/celn|sot\\b/],["strzaly",/strzal(y|ow|u)?\\b|uderze/],["rozne",/rozn/],["kartki",/kart(ek|ki|ka)|zolt/],["faule",/faul/],["gole",/gol|bram/]];
 const MK_NAZ={gole:"gole",rozne:"rożne",kartki:"kartki",strzaly:"strzały",celne:"strzały celne",faule:"faule"};
 const MK_ZN={gol:"gole",as:"asysty",sh:"strzały",sot:"strzały celne",kar:"kartka",fc:"faule",fs:"faulowany",tk:"odbiory"},MK_ZI=["gol","as","sh","sot","kar","fc","fs","tk"];
-function mkTyp(tekst,h,g,gracze){const t0=nrm(tekst).replace(/,/g,".");if(!t0)return null;
+// słowa, które mogą być w opisie typu; każde inne (np. nazwisko spoza listy) = nie zgadujemy
+const MK_SL=/^(liczb|sum[ay]|laczn|razem|ogol|mecz|spotkan|rzut|rozn|gol|bram|strzal|strzel|celn|kart|zolt|czerw|faul|powyz|poniz|ponad|over|under|pow|pon|gospod|gosc|druzyn|zespol|wynik|koncow|rezult|zwyci|wygra|remis|podwoj|szans|lub|tak|nie|obie|obyd|oba|btts|total|regul|czas|min|najmniej|przynajm|wiecej|mniej|niz|przez|oddan|wykon|zdob|lini|typ|both|team|score|match|result|goal|corner|card|shot|full|time|zdarz|bez|swiatl|popeln|otrzym|rynek|zaklad|the)/;
+const mkObce=(t0,h,g)=>{const T=new Set([h,g].flatMap(n=>[nrm(n),mkN(n),...Object.keys(MKA).filter(k=>MKA[k]===mkN(n))]).flatMap(x=>x.split(" ")));
+return t0.replace(/\\./g," ").split(/ +/).filter(x=>/^[a-z]{3,}$/.test(x)&&!MK_SL.test(x)&&!T.has(x)&&![...T].some(y=>y.length>3&&(x.startsWith(y)||y.startsWith(x)&&x.length>3||x.length>4&&mkOdl(x,y)<=1)))};
+const MK_ZS=/^(strzelec|zawodnik|gracz|asyst|odbio|wslizg|odbiory|faulowan|sfaul|wywalcz|kart|zobaczy|dostanie|sot|tackle|kiedykolwiek|anytime)/;
+function mkTyp(tekst,h,g,gracze){const t0=nrm(String(tekst).replace(/(\\d),(\\d)/g,"$1.$2"));if(!t0)return null;
 if(/polow|przerw|handicap|hcp|dokladn|pierwsz|ostatni|minut|1\\. ?pol|2\\. ?pol|kwarta|awans|parzyst|bez remisu|wygra do zera|zwrot|draw no bet|najwiecej|wiecej (rozn|kart|strzal)/.test(t0))return null;
 let op=null,lin=null,m;
 if(m=/(powyzej|ponad|over|wiecej niz|\\bpow\\.?|\\+)\\s*\\(?(\\d+(?:\\.\\d+)?)/.exec(t0)){op=">";lin=+m[2]}
 else if(m=/(ponizej|under|mniej niz|\\bpon\\.?)\\s*\\(?(\\d+(?:\\.\\d+)?)/.exec(t0)){op="<";lin=+m[2]}
 else if(m=/(?:co najmniej|minimum|min\\.?)\\s*(\\d+)\\b/.exec(t0)||/\\b(\\d+)\\s*\\+/.exec(t0)||/\\b(\\d+) lub wiecej/.exec(t0)){op=">";lin=+m[1]-.5}
-const imie=(gracze||[]).find(([n])=>{const N=nrm(n).replace(/\\./g," ").split(" "),z=N[N.length-1];return z.length>3&&new RegExp("\\\\b"+z+"\\\\b").test(t0)&&!mkN(h).split(" ").includes(z)&&!mkN(g).split(" ").includes(z)});
+const sl=new Set(t0.replace(/\\./g," ").split(" "));const kand=(gracze||[]).map(x=>{const N=nrm(x[0]).replace(/\\./g," ").trim().split(/ +/),z=N[N.length-1];
+if(z.length<4||!sl.has(z)||mkN(h).split(" ").includes(z)||mkN(g).split(" ").includes(z))return null;return[N.filter(q=>sl.has(q)||[...sl].some(w=>w.length===1&&q[0]===w)).length,x]}).filter(Boolean).sort((a,b)=>b[0]-a[0]);
+if(kand.length>1&&kand[0][0]===kand[1][0])return null;const imie=kand.length?kand[0][1]:null;
+{const zn=imie?new Set(nrm(imie[0]).replace(/\\./g," ").split(" ")):new Set();const ob=mkObce(t0,h,g).filter(x=>!zn.has(x)&&!(imie&&MK_ZS.test(x)));if(ob.length)return null}
 if(imie){let co=/faulowan|wywalcz|na nim|sfaulowan/.test(t0)?"fs":/faul/.test(t0)?"fc":/asyst/.test(t0)?"as":/odbio|wslizg|tackle/.test(t0)?"tk":/kart|zolt/.test(t0)?"kar":/celn/.test(t0)?"sot":/strzeli|strzelec|gol|bram/.test(t0)?"gol":/strzal/.test(t0)?"sh":null;
 if(!co||op==="<")return null;const prog=lin==null?1:Math.floor(lin)+1;if(lin==null&&(co==="sh"||co==="tk"||co==="fc"||co==="fs"))return null;return["zaw",imie[0],co,prog,imie[1]]}
-const bez=n=>{const N=mkN(n).split(" ").concat(nrm(n).split(" ")).filter(x=>x.length>2&&!MKO.has(x));return N.some(x=>new RegExp("\\\\b"+x.replace(/[.+]/g,"\\\\$&")+"\\\\b").test(t0))||t0.includes(mkN(n))};
+const bez=n=>{if(Object.keys(MKA).some(k=>MKA[k]===mkN(n)&&(" "+t0+" ").includes(" "+k+" ")))return true;const N=mkN(n).split(" ").concat(nrm(n).split(" ")).filter(x=>x.length>2&&!MKO.has(x));return N.some(x=>new RegExp("\\\\b"+x.replace(/[.+]/g,"\\\\$&")+"\\\\b").test(t0))||t0.includes(mkN(n))};
 const jh=bez(h),jg=bez(g);
 if(/obie|btts|oba zespoly|obydwie/.test(t0)&&/strzel|gol|bram|btts/.test(t0)&&op==null)return["btts",!/\\bnie\\b|\\bno\\b/.test(t0)];
+if(op&&(/wygra|zwyci|remis|\\bobie\\b|\\b(1x|x2|12)\\b/.test(t0)||(t0.match(/powyzej|ponizej|over|under/g)||[]).length>1))return null;   // typ łączony - rozliczasz ręcznie
 if(op){const co=(MK_CO.find(([,r])=>r.test(t0))||["gole"])[0];if(co==="zle")return null;const str=jh&&!jg?"H":jg&&!jh?"A":/gospodarz|druzyna 1|zespol 1/.test(t0)?"H":/\\bgosc|druzyna 2|zespol 2/.test(t0)?"A":null;
 return str?["dr",co,op,lin,str]:[co,op,lin]}
 const r=t0.replace(/1\\s?x\\s?2/g," ").replace(/[().]/g," ").replace(/\\s+/g," ").trim(),lub=/\\blub\\b|\\bor\\b|podwojna/.test(r);
@@ -3201,22 +3211,25 @@ const DR=/\\b(\\d{1,2})[./](\\d{1,2})(?:[./](\\d{2,4}))?(?=[\\s,]*(?:\\d{1,2}:\\
 const W=L.map(x=>{let data=null;const m=DR.exec(x);if(m){const d=+(m[1]||m[4]),mo=+(m[2]||m[5]);if(d<=31&&mo<=12&&mo>0&&(/\\d{1,2}:\\d{2}/.test(x)||m[3]||m[6]))data=[d,mo]}
 let y=data?x.replace(DR," "):x;y=y.replace(/\\b\\d{1,2}:\\d{2}\\b/g," ").replace(/\\b(dzi[sś]|jutro|wczoraj|pon|wt|[sś]r|czw|pt|sob|nd|niedz)\\b\\.?,?/gi," ").replace(/\\s+/g," ").replace(/^[\\s,.;:-]+|[\\s,;:-]+$/g,"").trim();return{x:y,data}});
 const para=y=>{const m=/^(.{2,40}?)\\s+(?:-|vs\\.?|v)\\s+(.{2,60})$/i.exec(y);if(!m||!/[a-ząćęłńóśźż]{3}/i.test(m[1])||!/[a-ząćęłńóśźż]{3}/i.test(m[2]))return null;
-if(/powy|poni|over|under|wynik|liczba|suma|tak$|nie$/i.test(m[1]))return null;return[m[1].replace(/^\\d+[.)]\\s*/,"").trim(),m[2].trim()]};
+if([m[1],m[2]].some(x=>/\\b(powyzej|ponizej|over|under|wynik|liczba|suma|polowa|gole|goli|bramki|bramek|rozne|roznych|kartki|kartek|strzaly|strzalow|faule|fauli|obie|handicap|podwojna|remis)\\b/.test(nrm(x.split(/:\\s|\\s{2,}/)[0]))))return null;return[m[1].replace(/^\\d+[.)]\\s*/,"").trim(),m[2].trim()]};
 const PO=[];for(let i=0;i<W.length;i++){let p=para(W[i].x),reszta="",dl=1;if(p){const q=/^(.*?)(?::\\s+|\\s{2,})(.+)$/.exec(p[1]);if(q){p[1]=q[1].trim();reszta=q[2]}else{const k=/^(.*?)\\s+@?\\s*(\\d{1,3}[.,]\\d{2})$/.exec(p[1]);if(k){p[1]=k[1];reszta=k[2]}}}
 else if(W[i+1]){const m=D.find(m=>mkSim(W[i].x,m.h)>=.8&&mkSim(W[i+1].x,m.g)>=.8);if(m){p=[W[i].x,W[i+1].x];dl=2}}
 if(p){PO.push({i,dl,h:p[0],g:p[1],reszta,data:W[i].data});i+=dl-1}}
 const ist=o=>o.x&&!MK_SM.test(nrm(o.x))&&!/^[\\d\\s.,:%zł-]+$/i.test(o.x);
 const przed=PO.length?W.slice(0,PO[0].i).some(ist):false,ost=PO[PO.length-1],poO=ost?W.slice(ost.i+ost.dl).some(ist)||!!ost.reszta:false;const najpierwTyp=przed&&!poO;
-const legs=[];PO.forEach((m,j)=>{const a=najpierwTyp?(j?PO[j-1].i+PO[j-1].dl:0):m.i+m.dl,b=najpierwTyp?m.i:(PO[j+1]?PO[j+1].i:W.length);
-const cz=W.slice(a,b);if(m.reszta)cz.unshift({x:m.reszta});let data=m.data;const kursy=[],op=[];
-cz.concat(najpierwTyp&&W[m.i+m.dl]&&!PO[j+1]?[]:[]).forEach(o=>{if(o.data&&!data)data=o.data;let y=o.x.replace(/(?:@|\\bkurs\\b:?)\\s*(\\d{1,3}[.,]\\d{1,3})/i,(q,k)=>{kursy.push(mkL(k));return" "});
+const kursPod=i=>{let n=0;while(W[i+n]&&/^(?:kurs:?)?\\s*\\d{1,3}[.,]\\d{2}$/i.test(W[i+n].x))n++;return n};
+const legs=[];PO.forEach((m,j)=>{const kon=m.i+m.dl,a=najpierwTyp?(j?PO[j-1].i+PO[j-1].dl+kursPod(PO[j-1].i+PO[j-1].dl):0):m.i+m.dl,b=najpierwTyp?m.i:(PO[j+1]?PO[j+1].i:W.length);
+const cz=W.slice(a,b);if(najpierwTyp)cz.push(...W.slice(kon,kon+kursPod(kon)));if(m.reszta)cz.unshift({x:m.reszta});let data=m.data;const kursy=[],op=[];
+cz.forEach(o=>{if(o.data&&!data)data=o.data;let y=o.x.replace(/(?:@|\\bkurs\\b:?)\\s*(\\d{1,3}[.,]\\d{1,3})/i,(q,k)=>{kursy.push(mkL(k));return" "});
 y=y.replace(/(^|\\s)(\\d{1,3}[.,]\\d{2})(?=\\s|$)/g,(q,s,k,poz)=>{if(/(powy|poni|over|under|ponad|ni[zż]|\\+|pow\\.|pon\\.)[^\\d]*$/i.test(y.slice(0,poz+s.length)))return q;kursy.push(mkL(k));return" "}).replace(/\\s+/g," ").replace(/[@:;,-]+\\s*$/,"").trim();
-if(y&&!MK_SM.test(nrm(y))&&!/^[\\d\\s.,:%-]+$/.test(y))op.push(y)});
+if(y&&!MK_SM.test(nrm(y))&&(/^(1|2|12)$/.test(y)||!/^[\\d\\s.,:%-]+$/.test(y)))op.push(y)});
 const dn=mkMecz(m.h,m.g,D);const gr=dn?mkGracze(dn):[];const h=dn?dn.h:m.h,g=dn?dn.g:m.g;
 const pojed=op.filter(o=>mkTyp(o,h,g,gr));let grupy=[op.join(" · ")];
 if(pojed.length>1){grupy=[];let buf=[];op.forEach(o=>{buf.push(o);if(mkTyp(o,h,g,gr)){grupy.push(buf.join(" · "));buf=[]}});if(buf.length&&grupy.length)grupy[grupy.length-1]+=" · "+buf.join(" · ")}
+else if(op.length>1&&kursy.length===op.length)grupy=op.slice();
 const r=new Date();let dat=dn?dn.data:data?`${String(data[0]).padStart(2,"0")}/${String(data[1]).padStart(2,"0")}/${r.getFullYear()+(data[1]<r.getMonth()-5?1:data[1]>r.getMonth()+7?-1:0)}`:"";
 grupy.forEach((t,n)=>legs.push({h,g,d:dat,t:t||"",sp:mkTyp(t,h,g,gr),k:kursy[n]&&grupy.length<=kursy.length||n===0?kursy[n]||null:null}))});
+if(ku==null&&legs.length>1){const zk=legs.filter(l=>l.k);if(zk.length===1){ku=zk[0].k;zk[0].k=null}}
 return{st,ku,wy,legs}}
 const mkGracze=m=>["H","A"].flatMap(s=>((m.lab&&m.lab.zaw&&m.lab.zaw[s])||[]).map(([n])=>[n,s]));
 // ---- rozliczanie i pieniądze
@@ -3308,7 +3321,6 @@ if(b.dataset.tab==="vb")vb.open=true;if(b.dataset.tab==="gen")gen.open=true;scro
 (()=>{const dz=new Date(),d=`${String(dz.getDate()).padStart(2,"0")}/${String(dz.getMonth()+1).padStart(2,"0")}/${dz.getFullYear()}`;
 const dzis=D.filter(m=>m.data===d).length,pewne=D.reduce((s,m)=>s+m.typy.filter(x=>x.p>=80&&x.kat!=="zaw").length,0),
 val=D.reduce((s,m)=>s+m.typy.filter(x=>x.value).length,0);
-const odm=(n,a,b,c)=>n===1?a:(n%10>=2&&n%10<=4&&(n%100<10||n%100>=20)?b:c);
 kpi.innerHTML=`<span><b>${D.length}</b>${odm(D.length,"mecz","mecze","meczów")} (dziś ${dzis})</span><span><b>${pewne}</b>${odm(pewne,"typ","typy","typów")} od 80%</span><span><b>${val}</b>${odm(val,"value bet","value bety","value betów")}</span>`+
 (STAN.wczoraj?`<span><b>${STAN.wczoraj[0]}/${STAN.wczoraj[1]}</b>wczoraj weszło</span>`:"")})();
 // stan danych
