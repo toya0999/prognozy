@@ -2248,13 +2248,13 @@ ${wiersz("Wszystkie typy 70–85%",podsum(S3))}${wiersz("Wszystkie typy 85% i wi
 const dni=[...new Set(xs.map(x=>x.d))].sort((a,b)=>ts(a)-ts(b));let cs=0,ck=0;const ps=[],pk=[],rows=[];
 dni.forEach(d=>{const q=podsum(xs.filter(x=>x.d===d));cs+=q.sz;ck+=q.kz;ps.push(cs);pk.push(ck);
 rows.push(`<tr><td>${d.slice(0,5).replace("/",".")}</td><td>${q.n}</td><td>${(q.t/q.n*100).toFixed(0)}%</td><td>${zl(q.sz)}</td><td>${zl(cs)}</td></tr>`)});
-const W=600,H=150,all=[...ps,...pk,0],lo=Math.min(...all),hi=Math.max(...all),rg=(hi-lo)||1,
-pt=a=>a.map((v,i)=>`${a.length>1?i/(a.length-1)*W:W/2},${H-(v-lo)/rg*H}`).join(" "),y0=H-(0-lo)/rg*H;
+// każda linia ma własną skalę i podpisane kwoty (szacunek jest dużo większy niż wynik po prawdziwych kursach)
+const wyk=(a,kol,tyt)=>{const W=600,H=110,lo=Math.min(...a,0),hi=Math.max(...a,0),rg=(hi-lo)||1,y=v=>H-6-(v-lo)/rg*(H-12),kw=v=>(v>0?"+":"")+Math.round(v).toLocaleString("pl")+" zł";
+return`<p style="margin:10px 0 2px"><b style="color:${kol}">${tyt}: ${kw(a[a.length-1])}</b> <span class="m">najwyżej ${kw(hi)}, najniżej ${kw(lo)}</span></p>
+<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="width:100%;height:110px"><line x1="0" x2="${W}" y1="${y(0)}" y2="${y(0)}" stroke="#888" stroke-dasharray="4 4" vector-effect="non-scaling-stroke"/>
+<polyline fill="none" stroke="${kol}" stroke-width="2.5" vector-effect="non-scaling-stroke" points="${a.map((v,i)=>`${i/(a.length-1)*W},${y(v)}`).join(" ")}"/></svg>`};
 bilans.innerHTML=`<h3 style="margin:0 0 6px;font-size:16px">Bilans dzień po dniu</h3>
-${dni.length>1?`<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="width:100%;height:150px"><line x1="0" x2="${W}" y1="${y0}" y2="${y0}" stroke="#888" stroke-dasharray="4 4"/>
-<polyline fill="none" stroke="#4a7bd0" stroke-width="2" vector-effect="non-scaling-stroke" points="${pt(ps)}"/>
-<polyline fill="none" stroke="#00b050" stroke-width="2" vector-effect="non-scaling-stroke" points="${pt(pk)}"/></svg>
-<p class="m"><span style="color:#4a7bd0">&#9644;</span> szacunek (wszystkie typy) &nbsp; <span style="color:#00b050">&#9644;</span> z kursem bukmachera</p>`:""}
+${dni.length>1?(xs.some(x=>x.k)?wyk(pk,"#2FA86B","Po prawdziwych kursach"):"")+wyk(ps,"#4a7bd0","Szacunek, wszystkie typy")+'<p class="m">Przerywana linia to zero. Szacunek zakłada kurs uczciwy minus 7% marży.</p>':""}
 <div style="overflow-x:auto"><table><tr><th>Dzień</th><th>Typów</th><th>Weszło</th><th>Wynik dnia (szac.)</th><th>Razem (szac.)</th></tr>${rows.reverse().join("")}</table></div>`;
 rynkiTab.innerHTML=`<h3 style="margin:0 0 6px;font-size:16px">Według rynku</h3><div style="overflow-x:auto"><table>${nag}${grupuj(x=>RN[x.r]||x.r||"inne").map(([k,q])=>wiersz(k,q)).join("")}</table></div>`;
 ligiTab.innerHTML=`<h3 style="margin:0 0 6px;font-size:16px">Według ligi</h3><div style="overflow-x:auto"><table>${nag}${grupuj(x=>x.l).map(([k,q])=>wiersz(k,q)).join("")}</table></div>`;
@@ -2429,12 +2429,12 @@ th{font-size:11px;text-transform:uppercase;color:var(--mut);font-weight:600}
 .zbz>:not(.zbh){display:none!important}
 .zbb{display:inline-flex;align-items:center;gap:10px;background:none;border:0;padding:4px 0;margin:0;color:var(--txt);font:inherit;font-family:var(--cond);font-weight:700;cursor:pointer;text-align:left}
 .zbb i{font-style:normal;font-size:14px;color:var(--mut);transition:transform .2s;padding:0 4px}.zbb[aria-expanded="false"] i{transform:rotate(-90deg)}
-.zbh>.zbb{font-size:18px}.tdtop .zbb{padding:4px 2px}.top3.zbz .seg{display:none}
+.zbh>.zbb{font-size:18px}.tdtop .zbb{padding:4px 2px}.top3.zbz .seg{display:none!important}.top3.zbz{padding-bottom:8px}
 .ftog{display:flex;align-items:center;gap:10px;width:100%;background:none;border:0;padding:4px 0 8px;color:var(--txt);cursor:pointer;text-align:left;font:600 15px var(--cond)}
 .ftog span{white-space:nowrap}.ftog small{flex:1;min-width:0;color:var(--mut);font:500 12px Barlow,system-ui,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ftog i{font-style:normal;color:var(--mut);transition:transform .25s}.ftog[aria-expanded="false"] i{transform:rotate(-90deg)}
 .fbox{display:grid;grid-template-rows:1fr;transition:grid-template-rows .3s ease}.fbox.zw{grid-template-rows:0fr}
-.fin{overflow:hidden;min-height:0}.fbox.zw .fin{visibility:hidden;transition:visibility 0s .3s}
+.fin{overflow:hidden;min-height:0}.fbox.zw .fin{height:0;visibility:hidden}
 @media(max-width:640px){
 header{position:static;padding:10px 12px}h1{font-size:16px;line-height:1.4}
 .filtry{gap:8px}.filtry label{flex:1 1 100%}.filtry input[type=range]{width:55%}.filtry select,.filtry input[type=search]{flex:1;min-width:0;max-width:100%}
@@ -2525,7 +2525,7 @@ th{text-transform:none;font-size:12px;letter-spacing:0}
 .panel-ukryty{display:none!important}
 .nowe{padding:4px 0 24px}.tdhead h2{font:700 26px var(--cond);margin:8px 0 4px}.tdhead p{margin:0 0 12px}
 .tdseg button small{opacity:.7;margin-left:4px}
-.tdlista{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:14px}
+.tdlista{align-items:start;display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:14px}
 .tdk{background:var(--card);border:1px solid var(--lin);border-radius:16px;padding:16px 18px;display:flex;flex-direction:column;gap:10px}
 .tdtop{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--mut)}.tdliga{font-weight:600}.tdczas{margin-left:auto;font:600 13px var(--cond);color:var(--txt);background:var(--bg);border:1px solid var(--lin);border-radius:999px;padding:2px 10px}
 .tdn{display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--amber);color:#0E1A2B;font:700 14px var(--cond)}
