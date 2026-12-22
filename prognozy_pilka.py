@@ -2572,6 +2572,54 @@ th{text-transform:none;font-size:12px;letter-spacing:0}
 .nauh{font:700 20px var(--cond);margin:18px 0 4px}.naud{margin:10px 0}.nautab{width:100%;border-collapse:collapse;font-size:14px;margin-top:6px}
 .nautab th{font-size:11px;color:var(--mut);text-align:left;padding:4px 6px}.nautab td{padding:6px;border-top:1px solid var(--lin)}
 .nautab td.nm{color:#E05A47;font-weight:700}.nautab td.np{color:#2FA86B;font-weight:700}
+/* ===== Styl: światło reflektorów nad granatowym boiskiem ===== */
+header{background:radial-gradient(900px 180px at 8% -70px,rgba(242,179,61,.16),transparent 70%),
+radial-gradient(800px 200px at 92% -90px,rgba(127,179,232,.14),transparent 70%),var(--card)}
+@media(prefers-color-scheme:dark){body{background:repeating-linear-gradient(90deg,rgba(255,255,255,.014) 0 90px,transparent 90px 180px),var(--bg)}}
+.brand{background:linear-gradient(90deg,var(--txt),var(--amber));-webkit-background-clip:text;background-clip:text;color:transparent}
+.tab{transition:color .2s,border-color .25s}
+.chip,.seg button,.labbtn,.kbt,.anm,.dod,#kbtn{transition:background-color .18s,border-color .18s,color .18s,transform .12s,box-shadow .18s}
+.chip:active,.seg button:active,.labbtn:active,.kbt:active,.anm:active,.dod:active,#kbtn:active{transform:scale(.96)}
+.mecz,.tdk,.ank,.spbox,.top3,.anbox{transition:border-color .2s,box-shadow .25s,transform .25s}
+@media(hover:hover){.mecz:hover,.tdk:hover,.ank:hover,.spbox:hover{border-color:color-mix(in srgb,var(--amber) 45%,var(--lin));box-shadow:0 10px 28px -14px rgba(0,0,0,.45)}
+.tdk:hover,.spbox:hover{transform:translateY(-2px)}.chip:hover,.seg button:hover{border-color:var(--amber)}}
+.p.z1{box-shadow:0 0 0 0 rgba(47,168,107,.0)}
+#kbtn{box-shadow:0 8px 24px -8px rgba(242,179,61,.6)}
+@property --p{syntax:"<number>";inherits:false;initial-value:0}
+/* ===== Animacje (wyłączone, gdy system prosi o ograniczenie ruchu) ===== */
+@media(prefers-reduced-motion:no-preference){
+@keyframes wejscie{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+@keyframes zjazd{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}
+@keyframes rosnij{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes rosnijY{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+@keyframes pojaw{from{opacity:0;transform:scale(.6)}to{opacity:1;transform:none}}
+@keyframes kolo{from{--p:0}}
+@keyframes puls{0%{transform:scale(1)}35%{transform:scale(1.14)}70%{transform:scale(.97)}100%{transform:scale(1)}}
+@keyframes blask{0%{box-shadow:0 0 0 0 rgba(47,168,107,.55)}100%{box-shadow:0 0 0 12px rgba(47,168,107,0)}}
+header .bar1,header .taby,header .kpi{animation:zjazd .5s cubic-bezier(.2,.8,.2,1) both}
+header .taby{animation-delay:.06s}header .kpi{animation-delay:.12s}
+body.intro .mecz{animation:wejscie .55s cubic-bezier(.2,.8,.2,1) both}
+body.intro .mecz:nth-of-type(2){animation-delay:.06s}body.intro .mecz:nth-of-type(3){animation-delay:.12s}
+body.intro .mecz:nth-of-type(4){animation-delay:.18s}body.intro .mecz:nth-of-type(5){animation-delay:.24s}
+body.intro .mecz:nth-of-type(n+6){animation-delay:.3s}
+.wdlbar i,.xgbar i,.bar i,.tdpill i,.ank-pas i,.spr-b i,.top3 .ser-k i{transform-origin:left center;animation:rosnij .8s cubic-bezier(.2,.8,.2,1) both}
+.wdlbar i.wx{animation-delay:.08s}.wdlbar i.w2{animation-delay:.16s}
+.ank-sl i{transform-origin:bottom;animation:rosnijY .7s cubic-bezier(.2,.8,.2,1) both}
+.ank-sl:nth-child(odd) i{animation-delay:.05s}
+.ankolo{animation:kolo 1.1s cubic-bezier(.2,.8,.2,1) both}
+.nowe:not(.panel-ukryty){animation:wejscie .35s ease both}
+.tdk{animation:wejscie .5s cubic-bezier(.2,.8,.2,1) both}
+.tdk:nth-child(2){animation-delay:.07s}.tdk:nth-child(3){animation-delay:.14s}.tdk:nth-child(4){animation-delay:.21s}.tdk:nth-child(5){animation-delay:.28s}
+.tdp.hi{animation:pojaw .45s .25s cubic-bezier(.3,1.5,.5,1) both,blask 1.2s .7s ease-out}
+.ser-k i{animation:pojaw .3s cubic-bezier(.3,1.4,.5,1) both}
+.ser-k i:nth-child(2){animation-delay:.03s}.ser-k i:nth-child(3){animation-delay:.06s}.ser-k i:nth-child(4){animation-delay:.09s}
+.ser-k i:nth-child(5){animation-delay:.12s}.ser-k i:nth-child(6){animation-delay:.15s}.ser-k i:nth-child(7){animation-delay:.18s}
+.ser-k i:nth-child(8){animation-delay:.21s}.ser-k i:nth-child(9){animation-delay:.24s}.ser-k i:nth-child(10){animation-delay:.27s}
+.top3 .ser-k i{animation:pojaw .3s cubic-bezier(.3,1.4,.5,1) both}
+.mecz:not(.zw) .wrap,.mecz:not(.zw) .info{animation:zjazd .3s ease both}
+.lab:not(.panel-ukryty){animation:zjazd .3s ease both}
+#kbtn.puls{animation:puls .5s ease}
+.tdhead h2,.antyt{animation:zjazd .4s ease both}}
 .top3{background:var(--card);border:1px solid var(--lin);border-top:3px solid var(--amber);border-radius:14px;padding:12px 16px;margin:0 0 14px}
 .top3-h{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px}.top3-h h3{margin:0;font:700 20px var(--cond)}
 .top3-pr{display:inline-block;font:700 13px var(--cond);background:var(--amber);color:#0E1A2B;border-radius:6px;padding:1px 6px;margin-right:6px;vertical-align:2px}
@@ -2711,7 +2759,8 @@ function wczytaj(){try{const z=JSON.parse(localStorage.getItem("kupon")||"[]");c
 for(const [kl,k] of z)if(po[kl])K.set(po[kl].id,k);const s=localStorage.getItem("stawka");if(s)stawka.value=s}catch(e){}}
 function dodaj(id){const x=ID[id];if(K.has(id)){K.delete(id)}else{for(const k of [...K.keys()])if(ID[k].mi===x.mi)K.delete(k);
 K.set(id,x.rynek||x.kurs)}zapisz();rys();kupon()}
-function kupon(){kbtn.innerHTML=`&#x1F3AB; Kupon (${K.size})`;
+function kupon(){if(kbtn.dataset.n!==undefined&&+kbtn.dataset.n!==K.size){kbtn.classList.remove("puls");void kbtn.offsetWidth;kbtn.classList.add("puls")}
+kbtn.dataset.n=K.size;kbtn.innerHTML=`&#x1F3AB; Kupon (${K.size})`;
 if(!K.size){kpoz.innerHTML='<p class="knot">Kliknij „+” przy typie albo zbuduj kupon automatycznie.</p>';ksum.innerHTML="";return}
 let P=1,KU=1;kpoz.innerHTML=[...K].map(([id,k])=>{const x=ID[id];P*=x.p/100;KU*=+k||1;
 return`<div class="kp"><button class="x" data-us="${id}">&times;</button><span class="mm">${x.m.liga} &middot; ${x.m.data} ${x.m.godz}</span><br>
@@ -2981,6 +3030,13 @@ ${N.dziennik.slice(0,4).map(w=>`<div class="naud"><b>${w.data}</b><table class="
 ${w.zmiany.map(z=>`<tr><td>${RK_N[z.rk]||z.rk}</td><td>${z.n}</td><td>${z.obiec!=null?z.obiec+"%":"&ndash;"}</td><td>${z.weszlo!=null?z.weszlo+"%":"&ndash;"}</td>
 <td class="${z.decyzja==="poprawka"?(z.przes<0?"nm":"np"):""}">${z.decyzja==="poprawka"?(z.przes>0?"+":"")+z.przes+" pkt":z.decyzja}</td></tr>`).join("")}</table></div>`).join("")}`}
 // zakładki
+// wejście strony: karty wjeżdżają po kolei, liczby w nagłówku odliczają się od zera
+(()=>{if(matchMedia("(prefers-reduced-motion: reduce)").matches)return;document.body.classList.add("intro");
+setTimeout(()=>document.body.classList.remove("intro"),1500);
+kpi.querySelectorAll("b").forEach(b=>{const m=/^([0-9]+)([/]([0-9]+))?$/.exec(b.textContent.trim());if(!m)return;
+const a=+m[1],c=m[3]?+m[3]:null,t0=performance.now();
+const krok=n=>{const q=Math.min(1,(n-t0)/800),e=1-Math.pow(1-q,3);b.textContent=Math.round(a*e)+(c!=null?"/"+Math.round(c*e):"");if(q<1)requestAnimationFrame(krok)};
+requestAnimationFrame(krok)})})();
 const PANELE={mecze:["lista"],zaw:["lista"],vb:["vb"],gen:["gen"],stan:["stan"],td:["td"],an:["an"],spec:["spec"]};
 const RYSUJ={td:()=>td.innerHTML=tdHTML(),an:()=>an.innerHTML=anHTML(),spec:()=>spec.innerHTML=specHTML()};
 taby.addEventListener("click",e=>{const b=e.target.closest("[data-tab]");if(!b)return;
