@@ -2169,7 +2169,7 @@ body{margin:0;font:15px/1.5 Barlow,system-ui,sans-serif;background:var(--bg);col
 .m{color:var(--mut);font-size:12px}table{width:100%;border-collapse:collapse}td,th{padding:6px 8px;border-bottom:1px solid var(--lin);text-align:left;white-space:nowrap}
 th{font-size:11px;color:var(--mut);text-transform:uppercase}a{color:#4a7bd0}
 .chipy{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.chip{padding:6px 14px;border-radius:999px;border:1px solid var(--lin);background:var(--card);color:var(--txt);font-weight:600;cursor:pointer}
-.chip.on{background:var(--amber);color:var(--amber-t);border-color:var(--amber)}.plus{color:#00b050;font-weight:700}.k:empty{display:none}#dni{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px}#dni .chip{flex:0 0 auto}.minus{color:#e0533d;font-weight:700}
+.chip.on{background:var(--amber);color:var(--amber-t);border-color:var(--amber)}.plus{color:#00b050;font-weight:700}.k[id]>h3{cursor:pointer;user-select:none}.k[id]>h3::after{content:"▾";float:right;color:var(--mut)}.k.zwk>h3::after{content:"▸"}.k.zwk>:not(h3){display:none!important}.k:empty{display:none}#dni{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px}#dni .chip{flex:0 0 auto}.minus{color:#e0533d;font-weight:700}
 </style></head><body><main>
 <p><a href="index.html">&larr; Wróć do prognoz</a></p>
 <h1 style="font-size:20px">Rozliczenie typów (stawka 100 zł na zdarzenie)</h1>
@@ -2225,7 +2225,7 @@ spadł, rynek „przyznał rację” modelowi &mdash; to najlepszy wczesny znak,
 <tr><td>Value bety</td><td>${vb.length}</td><td>${plus(vb).toFixed(0)}%</td><td><b class="${clv(vb)>=0?"plus":"minus"}">${clv(vb)>=0?"+":""}${clv(vb).toFixed(1)}%</b></td></tr>
 <tr><td>Wszystkie typy z kursem</td><td>${cl.length}</td><td>${plus(cl).toFixed(0)}%</td><td><b class="${clv(cl)>=0?"plus":"minus"}">${clv(cl)>=0?"+":""}${clv(cl).toFixed(1)}%</b></td></tr></table>
 <p class="m">CLV dodatni (na plus) przez dłuższy czas = model wyprzedza bukmachera. Ujemny = rynek wie więcej.</p>`:"";
-tab.innerHTML=xs.length?`<table><tr><th>Prawdopodobieństwo</th><th>Typów</th><th>Weszło</th><th>Model mówił</th><th>Weszło %</th>
+tab.innerHTML=xs.length?`<h3 style="margin:0 0 6px;font-size:16px">Według prawdopodobieństwa</h3><table><tr><th>Prawdopodobieństwo</th><th>Typów</th><th>Weszło</th><th>Model mówił</th><th>Weszło %</th>
 <th>Z kursem bukmachera</th><th>Szacunek (wszystkie)</th></tr>${wiersze}
 <tr><td><b>RAZEM</b></td><td><b>${S.n}</b></td><td><b>${S.t}</b></td><td>${(S.sp/S.n).toFixed(1)}%</td><td><b>${(S.t/S.n*100).toFixed(1)}%</b></td>
 <td>${S.kn?S.kn+" &middot; "+zl(S.kz):"-"}</td><td>${zl(S.sz)}</td></tr></table>
@@ -2259,10 +2259,18 @@ ${dni.length>1?`<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="w
 rynkiTab.innerHTML=`<h3 style="margin:0 0 6px;font-size:16px">Według rynku</h3><div style="overflow-x:auto"><table>${nag}${grupuj(x=>RN[x.r]||x.r||"inne").map(([k,q])=>wiersz(k,q)).join("")}</table></div>`;
 ligiTab.innerHTML=`<h3 style="margin:0 0 6px;font-size:16px">Według ligi</h3><div style="overflow-x:auto"><table>${nag}${grupuj(x=>x.l).map(([k,q])=>wiersz(k,q)).join("")}</table></div>`;
 }else{strat.innerHTML=bilans.innerHTML=rynkiTab.innerHTML=ligiTab.innerHTML=""}
-lista.innerHTML=xs.length?`<table><tr><th>Data</th><th>Mecz</th><th>Wynik</th><th>Typ</th><th>Szansa</th><th>Kurs</th><th></th></tr>
-${xs.slice().sort((a,b)=>ts(b.d)-ts(a.d)||b.p-a.p).map(x=>`<tr><td>${x.d.slice(0,5)}</td><td>${x.m} <span class="m">${x.l}</span></td><td>${x.w}</td>
-<td>${x.t}</td><td>${(x.p*100).toFixed(0)}%</td><td>${x.k?x.k.toFixed(2):"-"}</td><td>${x.ok?"&#x2705;":"&#x274C;"}</td></tr>`).join("")}</table>`:""}
-rys();
+posort=xs.map(x=>[ts(x.d),x]).sort((a,b)=>b[0]-a[0]||b[1].p-a[1].p).map(a=>a[1]);ILE=100;rysListe()}
+// lista rysowana po 100 wierszy - przy całej bazie telefon by się zawieszał
+let posort,ILE;
+function rysListe(){const xs=posort;lista.innerHTML=xs.length?`<h3 style="margin:0 0 6px;font-size:16px">Lista typów (${xs.length})</h3><table><tr><th>Data</th><th>Mecz</th><th>Wynik</th><th>Typ</th><th>Szansa</th><th>Kurs</th><th></th></tr>
+${xs.slice(0,ILE).map(x=>`<tr><td>${x.d.slice(0,5)}</td><td>${x.m} <span class="m">${x.l}</span></td><td>${x.w}</td>
+<td>${x.t}</td><td>${(x.p*100).toFixed(0)}%</td><td>${x.k?x.k.toFixed(2):"-"}</td><td>${x.ok?"&#x2705;":"&#x274C;"}</td></tr>`).join("")}</table>${xs.length>ILE?`<button class="chip" id="wiecej" style="margin-top:10px">Pokaż kolejne 100 (zostało ${xs.length-ILE})</button>`:""}`:""}
+// zwijanie: dotknięcie nagłówka bloku
+const ZW=new Set((()=>{try{return JSON.parse(localStorage.getItem("rozlZw")||"[]")}catch(e){return[]}})());
+const zwU=()=>document.querySelectorAll(".k[id]").forEach(k=>k.classList.toggle("zwk",ZW.has(k.id)));
+document.addEventListener("click",e=>{if(e.target.closest("#wiecej")){ILE+=100;rysListe();return}
+const h=e.target.closest(".k[id]>h3");if(!h)return;const k=h.parentElement.id;ZW.has(k)?ZW.delete(k):ZW.add(k);zwU();try{localStorage.setItem("rozlZw",JSON.stringify([...ZW]))}catch(e){}});
+rys();zwU();
 </script></body></html>"""
 
 
@@ -2418,6 +2426,10 @@ th{font-size:11px;text-transform:uppercase;color:var(--mut);font-weight:600}
 .skrot{display:none;margin-top:6px;font-size:13px}.mecz.zw .skrot{display:block}.mecz.zw .wrap,.mecz.zw .info{display:none}
 .zwbar{display:flex;gap:6px;margin:0 0 10px}.fsum{cursor:pointer;font-weight:600;font-size:13px;color:var(--mut);margin-bottom:6px;list-style:none}
 .fsum::-webkit-details-marker{display:none}
+.zbz>:not(.zbh){display:none!important}
+.zbb{display:inline-flex;align-items:center;gap:10px;background:none;border:0;padding:4px 0;margin:0;color:var(--txt);font:inherit;font-family:var(--cond);font-weight:700;cursor:pointer;text-align:left}
+.zbb i{font-style:normal;font-size:14px;color:var(--mut);transition:transform .2s;padding:0 4px}.zbb[aria-expanded="false"] i{transform:rotate(-90deg)}
+.zbh>.zbb{font-size:18px}.tdtop .zbb{padding:4px 2px}.top3.zbz .seg{display:none}
 .ftog{display:flex;align-items:center;gap:10px;width:100%;background:none;border:0;padding:4px 0 8px;color:var(--txt);cursor:pointer;text-align:left;font:600 15px var(--cond)}
 .ftog span{white-space:nowrap}.ftog small{flex:1;min-width:0;color:var(--mut);font:500 12px Barlow,system-ui,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ftog i{font-style:normal;color:var(--mut);transition:transform .25s}.ftog[aria-expanded="false"] i{transform:rotate(-90deg)}
@@ -2837,6 +2849,13 @@ return`<span class="st">${s[0]}/${s[1]}<span class="bar"><i style="width:${q*100
 const r=s=>s[1]?s[0]/s[1]:-1;
 const KLUCZ={p:x=>-x.p,t:x=>x.m.ts,kd:x=>-x.kurs,kr:x=>x.kurs,rd:x=>-(x.rynek||0),f:x=>-((r(x.fh)+r(x.fg))/2),h:x=>-r(x.h2h)};
 const sortuj=a=>a.sort((x,y)=>KLUCZ[sort.value](x)-KLUCZ[sort.value](y)||y.p-x.p);
+// zwijane bloki: stan trzymany osobno, więc przetrwa przerysowanie i odświeżenie strony
+const ZB=new Set((()=>{try{return JSON.parse(localStorage.getItem("zwiniete")||"[]")}catch(e){return[]}})());
+const zbBtn=(k,t)=>`<button class="zbb" data-zbt="${k}" aria-expanded="${!ZB.has(k)}" aria-label="Zwiń lub rozwiń">${t?`<span>${t}</span>`:""}<i aria-hidden="true">&#9662;</i></button>`;
+const zbUstaw=()=>document.querySelectorAll("[data-zb]").forEach(b=>{const z=ZB.has(b.dataset.zb);if(b.classList.contains("zbz")!==z)b.classList.toggle("zbz",z)});
+document.addEventListener("click",e=>{const b=e.target.closest("[data-zbt]");if(!b)return;const k=b.dataset.zbt;ZB.has(k)?ZB.delete(k):ZB.add(k);
+b.setAttribute("aria-expanded",!ZB.has(k));zbUstaw();try{localStorage.setItem("zwiniete",JSON.stringify([...ZB].filter(x=>!x.startsWith("td")&&!x.startsWith("s|"))))}catch(e){}});
+document.addEventListener("DOMContentLoaded",()=>{zbUstaw();new MutationObserver(zbUstaw).observe(document.querySelector("main"),{childList:true,subtree:true})});
 let RK="",DZIEN="",TYLKO_UL=false,UL=new Set(),TRYB="mecze";   // TRYB: zakładka Mecze albo Zawodnicy
 try{UL=new Set(JSON.parse(localStorage.getItem("ulubione")||"[]"))}catch(e){}
 const mkey=m=>m.h+"|"+m.g+"|"+m.data;
@@ -2926,9 +2945,9 @@ const opisTraf=kto==="M"?`mecze ${pow?"powyżej":"poniżej"} ${L}`:`${pow?"powy�
 return{cz1,cz2,L,pow,kto,wier,ocz,opisTraf}}
 function tdKarta(m,t,k,j){const d=tdDane(m,t,k);
 const pill=([a,b])=>{const q=b?a/b:0;return`<span class="tdpill ${q>=.8?"hi":q>=.6?"mid":"lo"}"><i style="width:${q*100}%"></i><b>${a}/${b}</b></span>`};
-return`<article class="tdk"><div class="tdtop"><span class="tdn">${j+1}</span><span class="tdliga">${m.liga}</span><span class="tdczas">${dzienTxt(m.data)} &middot; ${m.godz}</span></div>
-<div class="tdmecz">${m.h} <span>&ndash;</span> ${m.g}</div>
-<div class="tdtyp"><div class="tdtyp-l"><small>Typ</small><b>${t.typ}</b>${d.ocz!=null?`<span class="tdocz">model oczekuje <b>${fmt1(d.ocz)}</b></span>`:""}</div>
+const zk="td"+k+j;return`<article class="tdk" data-zb="${zk}"><div class="tdtop zbh"><span class="tdn">${j+1}</span><span class="tdliga">${m.liga}</span><span class="tdczas">${dzienTxt(m.data)} &middot; ${m.godz}</span>${zbBtn(zk,"")}</div>
+<div class="tdmecz zbh">${m.h} <span>&ndash;</span> ${m.g}</div>
+<div class="tdtyp zbh"><div class="tdtyp-l"><small>Typ</small><b>${t.typ}</b>${d.ocz!=null?`<span class="tdocz">model oczekuje <b>${fmt1(d.ocz)}</b></span>`:""}</div>
 <div class="tdp ${t.p>=80?"hi":t.p>=70?"mid":""}"><b>${t.p.toFixed(0)}%</b><small>uczciwy ${t.kurs.toFixed(2)}${t.rynek?`<br>rynek ${t.rynek.toFixed(2)}`:""}</small></div></div>
 <table class="tdst"><thead><tr><th></th><th>${d.cz1}</th><th>${d.cz2}</th><th>${d.kto==="M"?d.opisTraf:"linia weszła"}</th></tr></thead><tbody>
 ${d.wier.map(w=>`<tr class="${w.glowna?"gl":""}"><td>${w.n}${d.kto!=="M"&&!w.glowna?'<small>rywale</small>':""}</td><td>${fmt1(w.a)}</td><td>${fmt1(w.b)}</td><td>${pill(w.traf)}</td></tr>`).join("")}</tbody></table>
@@ -2964,7 +2983,7 @@ if(AN.lin==null)anDomLinia(m);const i=AN_ST[AN.st][1];
 const A=anKarta(m.h,m.lab.hh,i),B=anKarta(m.g,m.lab.ha,i),n=A.n+B.n,tr=A.tr+B.tr,pr=n?tr/n:0,ocena=pr>=.7?"MOCNA LINIA":pr>=.5?"ŚREDNIA LINIA":"SŁABA LINIA";
 const sr2=sr([A.avg,B.avg].filter(x=>x!=null));
 return`<div class="tdhead"><h2>Statystyki zespołów</h2><p class="m">Wybierz mecz, statystykę i linię &mdash; zobaczysz, jak często była pokryta.</p></div>
-<div class="anbox"><div class="anlab">Mecz</div><div class="seg">${ligi.map(l=>`<button class="${l===AN.liga?"on":""}" data-an="liga" data-v="${l}">${l}</button>`).join("")}</div>
+<div class="anbox" data-zb="wybor"><div class="zbh">${zbBtn("wybor",`Wybór: ${m.h} &ndash; ${m.g}, ${AN_ST[AN.st][0].toLowerCase()} ${AN.kier===">"?"powyżej":"poniżej"} ${AN.lin.toFixed(1)}`)}</div><div class="anlab">Mecz</div><div class="seg">${ligi.map(l=>`<button class="${l===AN.liga?"on":""}" data-an="liga" data-v="${l}">${l}</button>`).join("")}</div>
 <div class="anmecze">${ML.map(x=>`<button class="anm${mk_(x)===AN.mk?" on":""}" data-an="mk" data-v="${mk_(x)}"><small>${dzienTxt(x.data)}, ${x.godz}</small><b>${x.h}</b><b>${x.g}</b></button>`).join("")}</div>
 <div class="anlab">Statystyka</div><div class="seg">${dost.map(k=>`<button class="${k===AN.st?"on":""}" data-an="st" data-v="${k}">${AN_ST[k][0]}</button>`).join("")}</div>
 <div class="seg male">${[["mecz","W meczu"],["wl",AN_ST[AN.st][2]],["ryw",AN_ST[AN.st][3]]].map(([v,n])=>`<button class="${AN.tryb===v?"on":""}" data-an="tryb" data-v="${v}">${n}</button>`).join("")}</div>
@@ -2986,9 +3005,9 @@ return`<div class="tdhead"><h2>Zakłady specjalne</h2><p class="m">Mistrz, top 4
 <div class="seg">${K.map(k=>`<button class="${k===SPL?"on":""}" data-spl="${k}">${SPEC[k].liga}</button>`).join("")}</div>
 <div class="spgrid">${box("&#x1F3C6; Mistrz",5,"g")}${box("&#x2B50; Top 4",6,"b")}${box(`&#x2B07;&#xFE0F; Spadek (${S.spadek} ${S.spadek===1?"miejsce":"miejsca"})`,7,"r")}</div>
 <p class="m" style="margin:0 0 8px">Mała liczba po prawej to uczciwy kurs (bez marży bukmachera).</p>
-<div class="spwrap"><table class="sptab"><thead><tr><th>Drużyna</th><th>M</th><th>Pkt</th><th>+/-</th><th>Pkt na koniec</th><th>Mistrz</th><th>Top 4</th><th>Spadek</th></tr></thead><tbody>
+<div data-zb="tabela"><div class="zbh">${zbBtn("tabela","Pełna tabela")}</div><div class="spwrap"><table class="sptab"><thead><tr><th>Drużyna</th><th>M</th><th>Pkt</th><th>+/-</th><th>Pkt na koniec</th><th>Mistrz</th><th>Top 4</th><th>Spadek</th></tr></thead><tbody>
 ${S.tab.map((r,j)=>`<tr class="${j>=S.tab.length-S.spadek?"spz":j<4?"spt":""}"><td><span class="spm">${j+1}</span>${r[0]}</td><td>${r[2]}</td><td><b>${r[1]}</b></td><td>${r[3]>0?"+":""}${r[3]}</td><td>${fmt1(r[4])}</td>
-${pc(r[5],"g")}${pc(r[6],"b")}${pc(r[7],"r")}</tr>`).join("")}</tbody></table></div>`}
+${pc(r[5],"g")}${pc(r[6],"b")}${pc(r[7],"r")}</tr>`).join("")}</tbody></table></div></div>`}
 // ================= SERIE ZAWODNIKÓW =================
 const SER_ST={sh:["Strzały",5],sot:["Celne",6],fc:["Faule",8],fs:["Wywalczone",9],tk:["Odbiory",11],gol:["Gole",3],as:["Asysty",4]};
 const SER={st:"sh",od:6};let ZSUB="typy";
@@ -3001,7 +3020,7 @@ let best=null;for(let pr=3;pr<=8;pr++){const tr=z.filter(x=>x>=pr).length;if(tr/
 if(!best)return;out.push({imie,druz:s_==="H"?m.h:m.g,m,v,pr:best[0],tr:best[1],n:z.length,sr:sr(z)})}))});
 return out.sort((a,b)=>b.pr-a.pr||b.tr/b.n-a.tr/a.n||b.sr-a.sr).slice(0,10)}
 function top3HTML(){const L=top3Lista();
-return`<section class="top3"><div class="top3-h"><h3>&#x1F525; Najlepsze serie od 3+</h3><div class="seg male" style="margin:0">${Object.entries(TOP3_ST).map(([k,[n]])=>`<button class="${k===TOP3?"on":""}" data-top3="${k}">${n}</button>`).join("")}</div></div>
+return`<section class="top3" data-zb="top3"><div class="top3-h zbh"><h3>${zbBtn("top3","&#x1F525; Najlepsze serie od 3+")}</h3><div class="seg male" style="margin:0">${Object.entries(TOP3_ST).map(([k,[n]])=>`<button class="${k===TOP3?"on":""}" data-top3="${k}">${n}</button>`).join("")}</div></div>
 ${L.length?`<div class="top3-l">${L.map((z,j)=>`<div class="top3-w"><span class="top3-n">${j+1}</span><div class="ser-n"><b>${z.imie}</b><small>${z.druz} &middot; ${z.m.h} &ndash; ${z.m.g}, ${dzienTxt(z.m.data)} ${z.m.godz}</small></div>
 <div class="ser-k">${z.v.map(x=>x==null?'<i class="b">&nbsp;</i>':`<i class="${x>=z.pr?"t":""}">${x}</i>`).join("")}</div><div class="ser-w"><span class="top3-pr">${z.pr}+</span><b>${z.tr}/${z.n}</b><small>${TOP3_ST[TOP3][0].toLowerCase()}</small></div></div>`).join("")}</div>`
 :`<p class="m">Brak zawodników z co najmniej 6 na 10 meczów z wynikiem 3+ w tej statystyce.</p>`}</section>`}
@@ -3015,7 +3034,7 @@ function serieHTML(){const L=serieLista(),n=L.reduce((s,[,g])=>s+g.length,0);
 return`<div class="tdhead"><h2>Serie zawodników</h2><p class="m">Zawodnicy, którzy w co najmniej ${SER.od} z 10 ostatnich meczów przekroczyli swoją linię. ${n} ${n===1?"zawodnik":"zawodników"}.</p></div>
 <div class="seg">${Object.entries(SER_ST).map(([k,[nz]])=>`<button class="${k===SER.st?"on":""}" data-ser="st" data-v="${k}">${nz}</button>`).join("")}</div>
 <div class="anrow"><span class="m">Seria od</span><div class="seg male" style="margin:0">${[6,7,8,9,10].map(v=>`<button class="${SER.od===v?"on":""}" data-ser="od" data-v="${v}">${v}/10</button>`).join("")}</div></div>
-${L.map(([m,gr])=>`<div class="tdk"><div class="tdtop"><span class="m">${m.liga} &middot; ${dzienTxt(m.data)}, ${m.godz}</span></div><div class="tdmecz">${m.h} &ndash; ${m.g}</div>
+${L.map(([m,gr])=>`<div class="tdk" data-zb="s|${mkey(m)}"><div class="tdtop zbh"><span class="m">${m.liga} &middot; ${dzienTxt(m.data)}, ${m.godz} &middot; ${gr.length} ${odm(gr.length,"zawodnik","zawodników","zawodników")}</span>${zbBtn("s|"+mkey(m),"")}</div><div class="tdmecz zbh">${m.h} &ndash; ${m.g}</div>
 ${gr.map(z=>`<div class="serw"><div class="ser-n"><b>${z.imie}</b><small>${z.druz}</small></div><div class="ser-t"><small>${SER_ST[SER.st][0].toUpperCase()}</small><b>Powyżej ${z.L}</b></div>
 <div class="ser-k">${z.v.map(x=>x==null?'<i class="b">&nbsp;</i>':`<i class="${x>z.L?"t":""}">${x}</i>`).join("")}</div><div class="ser-w"><b>${z.tr}/${z.n}</b><small>meczów</small></div></div>`).join("")}</div>`).join("")||'<p class="m">Brak zawodników z taką serią. Obniż próg serii.</p>'}`}
 document.addEventListener("click",e=>{
@@ -3029,9 +3048,9 @@ const z=e.target.closest("[data-zsub]");if(z){ZSUB=z.dataset.zsub;rys();return}
 const t3=e.target.closest("[data-top3]");if(t3){TOP3=t3.dataset.top3;const el=document.querySelector(".top3");if(el)el.outerHTML=top3HTML();return}});
 const STAN=__STAN__;
 const RK_N={wynik:"Wynik",bramki:"Bramki",rozne:"Rożne",kartki:"Kartki",strzaly:"Strzały",faule:"Faule",zaw:"Zawodnicy",inne:"Inne"};
-function nauHTML(N){if(!N||!N.dziennik||!N.dziennik.length)return'<h3 class="nauh">Nauka modelu</h3><p class="m">Pierwsza nauka odbędzie się przy najbliższym odświeżeniu.</p>';
+function nauHTML(N){if(!N||!N.dziennik||!N.dziennik.length)return'<p class="m">Pierwsza nauka odbędzie się przy najbliższym odświeżeniu.</p>';
 const nast=(()=>{const d=new Date(N.data);d.setDate(d.getDate()+7);return d.toLocaleDateString("pl")})();
-return`<h3 class="nauh">Nauka modelu</h3><p class="m">Raz w tygodniu program porównuje obiecane procenty z tym, co naprawdę weszło, i poprawia rynki, które się myliły. Poprawka wchodzi tylko, gdy sprawdza się na najnowszych typach. Następna nauka: ${nast}.</p>
+return`<p class="m">Raz w tygodniu program porównuje obiecane procenty z tym, co naprawdę weszło, i poprawia rynki, które się myliły. Poprawka wchodzi tylko, gdy sprawdza się na najnowszych typach. Następna nauka: ${nast}.</p>
 ${N.dziennik.slice(0,4).map(w=>`<div class="naud"><b>${w.data}</b><table class="nautab"><tr><th>Rynek</th><th>Typów</th><th>Obiecane</th><th>Weszło</th><th>Zmiana</th></tr>
 ${w.zmiany.map(z=>`<tr><td>${RK_N[z.rk]||z.rk}</td><td>${z.n}</td><td>${z.obiec!=null?z.obiec+"%":"&ndash;"}</td><td>${z.weszlo!=null?z.weszlo+"%":"&ndash;"}</td>
 <td class="${z.decyzja==="poprawka"?(z.przes<0?"nm":"np"):""}">${z.decyzja==="poprawka"?(z.przes>0?"+":"")+z.przes+" pkt":z.decyzja}</td></tr>`).join("")}</table></div>`).join("")}`}
@@ -3073,11 +3092,12 @@ stan.innerHTML=`<div class="k"><h3 style="margin:0 0 10px;font-family:var(--cond
 <div><b>${STAN.baza??0}</b>rozliczonych meczów w bazie<br><span class="m">${STAN.czeka??0} czeka na wynik</span></div>
 <div><b>${STAN.kal?"włączona":"wyłączona"}</b>kalibracja procentów<br><span class="m">${STAN.kal?"procenty poprawione według tego, jak typy naprawdę wchodziły w backteście":"poprawka nie pomagała, więc procenty są prosto z modelu"}</span></div>
 </div>
-${nauHTML(STAN.nauka)}
+<div data-zb="nauka"><div class="zbh">${zbBtn("nauka","Nauka modelu")}</div>${nauHTML(STAN.nauka)}</div>
 </div>`})();
 // ===== Sprawdź własną linię =====
-const KAL=__KAL__;const SPEC=__SPEC__;
-const kalibruj=(p,rk)=>{const pk=KAL[rk]||KAL.wszystkie;if(!pk||!pk.length)return p;
+const KAL=__KAL__;const SPEC=__SPEC__;const NAU=__NAU__;
+const kalibruj=(p,rk)=>krzywa(krzywa(p,KAL[rk]||KAL.wszystkie),NAU[rk]);   // backtest + nauka tygodniowa
+const krzywa=(p,pk)=>{if(!pk||!pk.length)return p;
 const c=v=>Math.min(.99,Math.max(.01,v));if(p<=pk[0][0])return c(p+pk[0][1]-pk[0][0]);if(p>=pk[pk.length-1][0])return c(p+pk[pk.length-1][1]-pk[pk.length-1][0]);
 for(let i=0;i<pk.length-1;i++){const [x1,y1]=pk[i],[x2,y2]=pk[i+1];if(p>=x1&&p<=x2)return c(y1+(y2-y1)*(p-x1)/((x2-x1)||1))}return p};
 const pois=(k,l)=>{let r=Math.exp(-l);for(let i=1;i<=k;i++)r*=l/i;return r};
@@ -3149,7 +3169,7 @@ const segRyn=(m,S)=>TRYB==="zaw"?"":`<div class="seg">${Object.entries(RYN).filt
 function zawBarInfo(m,S,j){const g=zawGracz(m,S);if(j==null)return"Najedź albo dotknij słupka, żeby zobaczyć mecz.";const r=g[1].filter(r=>r[ZST[S.zs][1]]!=null)[j];if(!r)return"";const x=r[ZST[S.zs][1]];
 return`<b>${r[0]}</b> &middot; ${r[2]?"u siebie":"na wyjeździe"} z ${r[1]} &middot; ok. ${r[10]} min<br>${ZST[S.zs][0]}: <b>${x}</b> (${x>S.zlin?"powyżej":"poniżej"} ${S.zlin.toFixed(1)})`}
 function zawHTML(m,S){const [imie,rows0]=zawGracz(m,S),i=ZST[S.zs][1],rows=rows0.filter(r=>r[i]!=null),v=rows.map(r=>r[i]),lam=sr(v),tr=v.filter(x=>x>S.zlin).length;
-let p=.6*powyzej(S.zlin,lam)+.4*tr/v.length;p=Math.min(.98,Math.max(.02,p));const q=1-p,k=parseFloat(String(S.kurs).replace(",",".")),kq=parseFloat(String(S.kursq).replace(",","."));
+let p=.6*powyzej(S.zlin,lam)+.4*tr/v.length;p=krzywa(p,NAU.zaw);p=Math.min(.98,Math.max(.02,p));const q=1-p,k=parseFloat(String(S.kurs).replace(",",".")),kq=parseFloat(String(S.kursq).replace(",","."));
 const ev=k>1?p*k-1:null,evq=kq>1?q*kq-1:null;
 const vb=e=>e==null?"":`<span class="${e>0?"valb":"m"}">${e>0?`VALUE +${(e*100).toFixed(0)}%`:`bez value (${(e*100).toFixed(0)}%)`}</span>`;
 const opcje=["H","A"].map(st=>(m.lab.zaw[st]||[]).length?`<optgroup label="${st==="H"?m.h:m.g}">${m.lab.zaw[st].map((g,j)=>`<option value="${st}|${j}"${S.zp[0]===st&&S.zp[1]===j?" selected":""}>${g[0]}</option>`).join("")}</optgroup>`:"").join("");
@@ -3291,7 +3311,7 @@ def zapisz_html(sciezka, mecze, n_forma, otworz=True, odswiez_url="", vapid_pub=
               .replace("__N__", str(n_forma)).replace("__PWA__", PWA_HEAD)
               .replace("__VAPID__", json.dumps(vapid_pub))
               .replace("__STAN__", json.dumps(STAN_DANYCH, ensure_ascii=False))
-              .replace("__KAL__", json.dumps(KALIBRACJA))
+              .replace("__KAL__", json.dumps(KALIBRACJA)).replace("__NAU__", json.dumps(NAUKA))
               .replace("__SPEC__", json.dumps(SPECJALNE, ensure_ascii=False))
               .replace("__BT__", '<a class="tab" href="backtest.html">Backtest</a>'
                        if os.path.exists(os.path.join(os.path.dirname(sciezka) or ".", "backtest.html")) else "")
@@ -3795,7 +3815,7 @@ def uruchom(a, otworz=True):
         forma_h = ostatnie_mecze(liga_h, h, a.forma)
         forma_g = ostatnie_mecze(liga_g, g, a.forma)
         h2h_m = pr.get("h2h", [])[:10]
-        _p = {n: kalibruj(p, "wynik") for n, p, _, _ in t if n in ("1 (gospodarz)", "X (remis)", "2 (gość)")}
+        _p = {n: naucz(kalibruj(p, "wynik"), "wynik") for n, p, _, _ in t if n in ("1 (gospodarz)", "X (remis)", "2 (gość)")}
         _s = sum(_p.values()) or 1
         p1x2 = [round(_p.get(n, 0) / _s * 100) for n in ("1 (gospodarz)", "X (remis)", "2 (gość)")]
         lab = {"lam": {"gole": [round(pr["lam_h"], 3), round(pr["lam_a"], 3)]},
