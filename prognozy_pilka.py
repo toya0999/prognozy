@@ -2575,7 +2575,7 @@ th{text-transform:none;font-size:12px;letter-spacing:0}
 /* ===== Styl: światło reflektorów nad granatowym boiskiem ===== */
 header{background:radial-gradient(900px 180px at 8% -70px,rgba(242,179,61,.16),transparent 70%),
 radial-gradient(800px 200px at 92% -90px,rgba(127,179,232,.14),transparent 70%),var(--card)}
-@media(prefers-color-scheme:dark){body{background:repeating-linear-gradient(90deg,rgba(255,255,255,.014) 0 90px,transparent 90px 180px),var(--bg)}}
+@media(prefers-color-scheme:dark){body{background:radial-gradient(1200px 600px at 50% -200px,rgba(127,179,232,.07),transparent 70%),var(--bg);background-attachment:fixed}}
 .brand{background:linear-gradient(90deg,var(--txt),var(--amber));-webkit-background-clip:text;background-clip:text;color:transparent}
 .tab{transition:color .2s,border-color .25s}
 .chip,.seg button,.labbtn,.kbt,.anm,.dod,#kbtn{transition:background-color .18s,border-color .18s,color .18s,transform .12s,box-shadow .18s}
