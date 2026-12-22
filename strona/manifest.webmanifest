@@ -1,0 +1,1 @@
+{"name": "Prognozy piłkarskie", "short_name": "Prognozy", "start_url": "./index.html", "scope": "./", "display": "standalone", "background_color": "#0E1A2B", "theme_color": "#15243A", "icons": [{"src": "ikona2-192.png", "sizes": "192x192", "type": "image/png"}, {"src": "ikona2-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}]}
