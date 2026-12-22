@@ -759,11 +759,11 @@ def ucz_sie(cache, historia, dni=7, min_typow=150):
     """Raz w tygodniu: porównuje obiecane procenty z tym, co weszło, i uczy poprawkę dla każdego rynku.
     Zabezpieczenia: duża próba, wygładzanie, max 10 pkt proc. poprawki i 5 pkt zmiany na tydzień,
     a poprawka wchodzi tylko wtedy, gdy poprawia wynik na najnowszych typach, których nie widziała."""
-    st = cache.get("nauka|stan") or {"data": None, "krzywe": {}, "dziennik": []}
+    st = cache.get("nauka2|stan") or {"data": None, "krzywe": {}, "dziennik": []}
     dzis = date.today()
     if st.get("data") and (dzis - date.fromisoformat(st["data"])).days < dni:
         NAUKA.update({k: [tuple(x) for x in v] for k, v in st.get("krzywe", {}).items()})
-        cache.set("nauka|stan", st)                      # odświeżamy datę, żeby sprzątanie jej nie usunęło
+        cache.set("nauka2|stan", st)                      # odświeżamy datę, żeby sprzątanie jej nie usunęło
         return st
     stare = {k: [tuple(x) for x in v] for k, v in st.get("krzywe", {}).items()}
     grupy = {}
@@ -774,9 +774,12 @@ def ucz_sie(cache, historia, dni=7, min_typow=150):
             p0 = t.get("p0", t.get("p"))
             if t.get("traf") is None or t.get("zwrot") or not p0 or not t.get("rk"):
                 continue
-            grupy.setdefault(t["rk"], []).append((start_meczu(e) or datetime.min, float(p0), 1 if t["traf"] else 0))
+            klucz = "zaw: " + t["typ"].rsplit(": ", 1)[-1] if t["rk"] == "zaw" else t["rk"]
+            grupy.setdefault(klucz, []).append((start_meczu(e) or datetime.min, float(p0), 1 if t["traf"] else 0))
 
-    def krzywa(dane, stara):
+    def krzywa(dane, stara, zaw=False):
+        # typy na zawodników są wybierane spośród setek serii, więc zawyżają dużo mocniej - większe widełki
+        lacznie, tydzien = (0.35, 0.20) if zaw else (0.10, 0.05)
         pkt = []
         for od in range(30, 100, 10):
             b = [(p, t) for _, p, t in dane if od / 100 <= p < (od + 10) / 100]
@@ -785,27 +788,28 @@ def ucz_sie(cache, historia, dni=7, min_typow=150):
             sr_ = sum(p for p, _ in b) / len(b)
             fakt = sum(t for _, t in b) / len(b)
             y = (fakt * len(b) + sr_ * 80) / (len(b) + 80)             # wygładzenie
-            y = min(sr_ + 0.10, max(sr_ - 0.10, y))                       # max 10 pkt poprawki
+            y = min(sr_ + lacznie, max(sr_ - lacznie, y))                       # max 10 pkt poprawki
             poprz = _interp(stara, sr_) if stara else sr_
-            y = min(poprz + 0.05, max(poprz - 0.05, y))                   # max 5 pkt zmiany na tydzień
+            y = min(poprz + tydzien, max(poprz - tydzien, y))                   # max 5 pkt zmiany na tydzień
             pkt.append((round(sr_, 4), round(y, 4)))
         return pkt if len(pkt) >= 2 else None
 
     brier = lambda dane, f: sum((f(p) - t) ** 2 for _, p, t in dane) / len(dane)
     nowe, zmiany = {}, []
     for rk, xs in sorted(grupy.items()):
-        if len(xs) < min_typow:
+        if len(xs) < (100 if rk.startswith("zaw") else min_typow):
             continue
         xs.sort()
         ciecie = int(len(xs) * 0.7)
         trening, test = xs[:ciecie], xs[ciecie:]
-        k_tr = krzywa(trening, stare.get(rk))
+        czy_zaw = rk.startswith("zaw")
+        k_tr = krzywa(trening, stare.get(rk), czy_zaw)
         obiec = sum(p for _, p, _ in xs) / len(xs) * 100
         weszlo = sum(t for _, _, t in xs) / len(xs) * 100
         b0 = brier(test, lambda p: p)
         b1 = brier(test, lambda p: _interp(k_tr, p)) if k_tr else b0
         if k_tr and b1 < b0 - 0.0003:
-            k = krzywa(xs, stare.get(rk))
+            k = krzywa(xs, stare.get(rk), czy_zaw)
             if k:
                 nowe[rk] = k
                 przes = sum(_interp(k, p) - p for _, p, _ in xs) / len(xs) * 100
@@ -815,11 +819,11 @@ def ucz_sie(cache, historia, dni=7, min_typow=150):
         zmiany.append({"rk": rk, "n": len(xs), "obiec": round(obiec, 1), "weszlo": round(weszlo, 1),
                        "przes": 0, "decyzja": "bez zmian"})
     for rk, xs in grupy.items():
-        if len(xs) < min_typow:
+        if len(xs) < (100 if rk.startswith("zaw") else min_typow):
             zmiany.append({"rk": rk, "n": len(xs), "decyzja": "za mało typów"})
     st = {"data": dzis.isoformat(), "krzywe": nowe,
           "dziennik": ([{"data": dzis.strftime("%d.%m.%Y"), "zmiany": zmiany}] + st.get("dziennik", []))[:12]}
-    cache.set("nauka|stan", st)
+    cache.set("nauka2|stan", st)
     NAUKA.clear()
     NAUKA.update({k: [tuple(x) for x in v] for k, v in nowe.items()})
     print(f"  Nauka tygodniowa: poprawka dla {len(nowe)} rynków "
@@ -1250,7 +1254,7 @@ def typy_z_wystepow(h, g, dane):
                     seria += 1
                 if p >= p_min or seria >= seria_min:
                     p0 = min(p, 0.97)
-                    p = min(naucz(p0, "zaw"), 0.97)
+                    p = min(naucz(p0, "zaw: " + nazwa), 0.97)
                     typy_zaw.append({
                         "kat": "zaw", "rk": "zaw", "typ": f"{imie} ({t['name']}): {nazwa}", "p": round(p * 100, 1), "p0": round(p0, 4),
                         "kurs": round(1 / p, 2), "rynek": None, "value": False,
@@ -1723,7 +1727,7 @@ def wynik_espn(cache, e):
         if True:
             w = {"FTHG": m["hg"], "FTAG": m["ag"], "_espn": m["id"]}
             st = espn_statystyki(cache, e["kod"], m["id"])
-            for kl, col in (("C", "C"), ("Y", "Y"), ("R", "R"), ("S", "S"), ("ST", "ST")):
+            for kl, col in (("C", "C"), ("Y", "Y"), ("R", "R"), ("S", "S"), ("ST", "ST"), ("F", "F")):
                 for strona in ("H", "A"):
                     if strona + kl in st:
                         w[strona + col] = st[strona + kl]
@@ -2046,6 +2050,57 @@ def statystyki_af(af, e):
     return w
 
 
+STATY_KOL = ("HC", "AC", "HY", "AY", "HR", "AR", "HS", "AS", "HST", "AST", "HF", "AF")
+
+
+def zapisz_staty(e, wiersz):
+    st = [None if num(wiersz, k) is None else int(num(wiersz, k)) for k in STATY_KOL]
+    stare = e.get("st") or [None] * len(st)
+    e["st"] = [n if n is not None else o for n, o in zip(st, stare)]
+    if wiersz.get("_espn"):
+        e["ev"] = wiersz["_espn"]
+
+
+def zapisz_wyniki(historia, surowe, cache, sciezka, dni=45, dni_zaw=14):
+    """wyniki.json: wyniki i statystyki rozegranych meczów - z tego strona rozlicza wklejone kupony."""
+    granica, granica_z = datetime.now() - timedelta(days=dni), datetime.now() - timedelta(days=dni_zaw)
+    idx = {}
+    for kod, lista in surowe.items():
+        for x, _ in lista:
+            d = data_meczu(x)
+            if d >= granica and num(x, "FTHG") is not None:
+                idx[(kod, d.strftime("%d/%m/%Y"), normalizuj(x["HomeTeam"]), normalizuj(x["AwayTeam"]))] = x
+    out, uzyte = [], set()
+    for e in historia.values():
+        d = start_meczu(e)
+        if "wynik" not in e or not d or d < granica:
+            continue
+        k = (e["kod"], e["data"], normalizuj(e["h"]), normalizuj(e["g"]))
+        uzyte.add(k)
+        if k in idx and (not e.get("st") or None in e["st"]):
+            zapisz_staty(e, idx[k])
+        r = {"d": e["data"], "h": e["hp"], "g": e["gp"], "l": e["liga"], "w": e["wynik"], "s": e.get("st")}
+        gr = cache.get(f"espn|pl3|{e['ev']}") if e.get("ev") and d >= granica_z else None
+        if gr:
+            r["z"] = {}
+            for tid, blok in gr.items():
+                if tid == "_info":
+                    continue
+                for imie, w in blok["gracze"].items():
+                    tk = cache.get(f"espn|tk|{e['ev']}|{w.get('aid')}")
+                    r["z"][imie] = [w.get(p) for p in ("gol", "as", "sh", "sot", "kar", "fc", "fs")] + [tk["tk"] if tk else None]
+        out.append(r)
+    for k, x in idx.items():                     # mecze naszych lig, dla których nie było typów
+        if k not in uzyte:
+            tmp = {}
+            zapisz_staty(tmp, x)
+            out.append({"d": k[1], "h": x["HomeTeam"].strip(), "g": x["AwayTeam"].strip(), "l": NAZWY.get(k[0], k[0]),
+                        "w": f'{int(num(x, "FTHG"))}:{int(num(x, "FTAG"))}', "s": tmp["st"]})
+    with open(sciezka, "w", encoding="utf-8") as f:
+        json.dump(out, f, ensure_ascii=False, separators=(",", ":"))
+    print(f"Wyniki do kuponów: {len(out)} meczów ({sum(1 for r in out if r.get('z'))} z zawodnikami) -> {sciezka}")
+
+
 def rozlicz_historie(historia, surowe, wyniki_fd, af, cache=None):
     """Uzupełnia wynik i trafienia typów w zapisanych meczach."""
     teraz = datetime.now()
@@ -2100,6 +2155,7 @@ def rozlicz_historie(historia, surowe, wyniki_fd, af, cache=None):
         wiersz["HomeTeam"], wiersz["AwayTeam"] = e["h"], e["g"]
         e["wynik"] = f'{int(float(wiersz["FTHG"]))}:{int(float(wiersz["FTAG"]))}'
         e["zrodlo"] = zrodlo
+        zapisz_staty(e, wiersz)
         brak, brak_zaw = 0, 0
         ev_espn = wiersz.get("_espn")
         for t in e["typy"]:
@@ -2430,6 +2486,17 @@ th{font-size:11px;text-transform:uppercase;color:var(--mut);font-weight:600}
 .zbb{display:inline-flex;align-items:center;gap:10px;background:none;border:0;padding:4px 0;margin:0;color:var(--txt);font:inherit;font-family:var(--cond);font-weight:700;cursor:pointer;text-align:left}
 .zbb i{font-style:normal;font-size:14px;color:var(--mut);transition:transform .2s;padding:0 4px}.zbb[aria-expanded="false"] i{transform:rotate(-90deg)}
 .zbh>.zbb{font-size:18px}.tdtop .zbb{padding:4px 2px}.top3.zbz .seg{display:none!important}.top3.zbz{padding-bottom:8px}
+#mkTxt{width:100%;font:15px/1.45 Barlow,system-ui,sans-serif;padding:10px 12px;border-radius:10px;border:1px solid var(--lin);background:var(--bg);color:var(--txt);resize:vertical}
+.mkbtn{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.mkbtn .kbt{cursor:pointer}.nowe .np{color:var(--win)}.nowe .nm{color:var(--loss)}
+.mksum{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:10px}.mksum small,.mkkw small{display:block;color:var(--mut);font-size:12px}.mksum b{font:700 26px/1.2 var(--cond)}
+.mkwyk{width:100%;height:100px;margin-bottom:12px}.mkk.wyg{border-color:var(--win)}.mkk.prz{border-color:var(--loss)}
+.mkkw{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.mkkw b{font:700 20px var(--cond)}
+.mkl{display:grid;grid-template-columns:24px 1fr auto;gap:8px;align-items:center;padding:8px 0;border-top:1px solid var(--lin)}.mkl b{font:600 16px/1.2 var(--cond)}.mkl small{display:block;color:var(--mut)}.mkw{font:700 14px var(--cond);background:var(--bg);border-radius:6px;padding:1px 7px}
+.mkr{display:flex;gap:4px}.mkr button{width:32px;height:32px;border-radius:8px;border:1px solid var(--lin);background:var(--bg);color:var(--mut);cursor:pointer;font-size:14px}.mkr button.on{background:var(--amber);color:var(--amber-t);border-color:var(--amber)}
+.mkstopka button{background:none;border:0;color:var(--mut);cursor:pointer;padding:4px 0;font:inherit;font-size:13px}
+.mke{border:1px solid var(--lin);border-radius:12px;padding:10px;margin-bottom:10px}.mke input,.mkform input:not([type=checkbox]){font:16px Barlow,system-ui,sans-serif;padding:7px 10px;border-radius:8px;border:1px solid var(--lin);background:var(--bg);color:var(--txt);min-width:0}
+.mke-m,.mke-t{display:flex;gap:6px;align-items:center;margin-bottom:6px}.mke-m input,.mke-t input{flex:1;width:0}.mke-t input.kr{flex:0 0 72px;text-align:center}.mke-m button{background:none;border:0;color:var(--mut);font-size:22px;cursor:pointer;width:32px;height:32px}
+.mkform{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin:12px 0}.mkform input:not([type=checkbox]){width:96px}
 .ftog{display:flex;align-items:center;gap:10px;width:100%;background:none;border:0;padding:4px 0 8px;color:var(--txt);cursor:pointer;text-align:left;font:600 15px var(--cond)}
 .ftog span{white-space:nowrap}.ftog small{flex:1;min-width:0;color:var(--mut);font:500 12px Barlow,system-ui,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ftog i{font-style:normal;color:var(--mut);transition:transform .25s}.ftog[aria-expanded="false"] i{transform:rotate(-90deg)}
@@ -2702,7 +2769,7 @@ body.intro .mecz:nth-of-type(n+6){animation-delay:.3s}
 </style></head><body>
 <header><div class="bar1"><img src="icon-192.png" alt=""><span class="brand">Prognozy</span>
 <span class="czas">Aktualizacja<br>__DATA__</span></div>
-<nav class="taby" id="taby"><button class="tab on" data-tab="mecze">Mecze</button><button class="tab" data-tab="td">Typy dnia</button><button class="tab" data-tab="zaw">Zawodnicy</button><button class="tab" data-tab="an">Statystyki</button><button class="tab" data-tab="spec">Specjalne</button><button class="tab" data-tab="vb">Value bety</button>
+<nav class="taby" id="taby"><button class="tab on" data-tab="mecze">Mecze</button><button class="tab" data-tab="moje">Moje kupony</button><button class="tab" data-tab="td">Typy dnia</button><button class="tab" data-tab="zaw">Zawodnicy</button><button class="tab" data-tab="an">Statystyki</button><button class="tab" data-tab="spec">Specjalne</button><button class="tab" data-tab="vb">Value bety</button>
 <button class="tab" data-tab="gen">Generator</button><a class="tab" href="rozliczenie.html">Rozliczenie</a>__BT__
 <button class="tab" data-tab="stan">Stan danych</button><a class="tab" href="#" id="dzwonek">&#x1F514;</a></nav>
 <div class="kpi" id="kpi"></div>
@@ -2753,7 +2820,7 @@ body.intro .mecz:nth-of-type(n+6){animation-delay:.3s}
 <p class="knot" style="margin-top:0">Generator bierze pod uwagę filtry u góry strony (rodzaj typów, wyszukiwarkę). Każdy kupon to inne zdarzenia, gdy tylko się da.</p>
 <div class="gprop" id="gprop"></div></details>
 <div id="lista"></div>
-<section id="td" class="panel-ukryty nowe"></section><section id="an" class="panel-ukryty nowe"></section><section id="spec" class="panel-ukryty nowe"></section>
+<section id="moje" class="panel-ukryty nowe"></section><section id="td" class="panel-ukryty nowe"></section><section id="an" class="panel-ukryty nowe"></section><section id="spec" class="panel-ukryty nowe"></section>
 <section id="stan" class="panel-ukryty"></section></main>
 <button id="kbtn">&#x1F3AB; Kupon (0)</button>
 <div id="kpanel"><h2>Kreator kuponu</h2>
@@ -2766,7 +2833,7 @@ body.intro .mecz:nth-of-type(n+6){animation-delay:.3s}
 <div id="kpoz"></div>
 <div class="kform"><label>Stawka <input type="number" id="stawka" value="10" min="1" step="1"> zł</label></div>
 <div class="ksum" id="ksum"></div>
-<div><button class="kbt" id="kopiuj">Kopiuj kupon</button><button class="kbt sz" id="czysc">Wyczyść</button></div>
+<div><button class="kbt" id="postaw">Zapisz jako postawiony</button> <button class="kbt sz" id="kopiuj">Kopiuj kupon</button><button class="kbt sz" id="czysc">Wyczyść</button></div>
 <p class="knot">Kurs w polu możesz zmienić na kurs ze swojego bukmachera. Podatek: 12% od stawki, a od wygranej powyżej 2280 zł dodatkowo 10%. Szansa kuponu to iloczyn szans typów (zakłada, że mecze są niezależne). Z jednego meczu można wziąć tylko jeden typ.</p></div>
 <script>
 const D=__JSON__;
@@ -3052,7 +3119,7 @@ function nauHTML(N){if(!N||!N.dziennik||!N.dziennik.length)return'<p class="m">P
 const nast=(()=>{const d=new Date(N.data);d.setDate(d.getDate()+7);return d.toLocaleDateString("pl")})();
 return`<p class="m">Raz w tygodniu program porównuje obiecane procenty z tym, co naprawdę weszło, i poprawia rynki, które się myliły. Poprawka wchodzi tylko, gdy sprawdza się na najnowszych typach. Następna nauka: ${nast}.</p>
 ${N.dziennik.slice(0,4).map(w=>`<div class="naud"><b>${w.data}</b><table class="nautab"><tr><th>Rynek</th><th>Typów</th><th>Obiecane</th><th>Weszło</th><th>Zmiana</th></tr>
-${w.zmiany.map(z=>`<tr><td>${RK_N[z.rk]||z.rk}</td><td>${z.n}</td><td>${z.obiec!=null?z.obiec+"%":"&ndash;"}</td><td>${z.weszlo!=null?z.weszlo+"%":"&ndash;"}</td>
+${w.zmiany.map(z=>`<tr><td>${RK_N[z.rk]||(z.rk.startsWith("zaw: ")?"&#x1F464; "+z.rk.slice(5):z.rk)}</td><td>${z.n}</td><td>${z.obiec!=null?z.obiec+"%":"&ndash;"}</td><td>${z.weszlo!=null?z.weszlo+"%":"&ndash;"}</td>
 <td class="${z.decyzja==="poprawka"?(z.przes<0?"nm":"np"):""}">${z.decyzja==="poprawka"?(z.przes>0?"+":"")+z.przes+" pkt":z.decyzja}</td></tr>`).join("")}</table></div>`).join("")}`}
 // zakładki
 // wejście strony: karty wjeżdżają po kolei, liczby w nagłówku odliczają się od zera
@@ -3062,14 +3129,176 @@ kpi.querySelectorAll("b").forEach(b=>{const m=/^([0-9]+)([/]([0-9]+))?$/.exec(b.
 const a=+m[1],c=m[3]?+m[3]:null,t0=performance.now();
 const krok=n=>{const q=Math.min(1,(n-t0)/800),e=1-Math.pow(1-q,3);b.textContent=Math.round(a*e)+(c!=null?"/"+Math.round(c*e):"");if(q<1)requestAnimationFrame(krok)};
 requestAnimationFrame(krok)})})();
-const PANELE={mecze:["lista"],zaw:["lista"],vb:["vb"],gen:["gen"],stan:["stan"],td:["td"],an:["an"],spec:["spec"]};
-const RYSUJ={td:()=>td.innerHTML=tdHTML(),an:()=>an.innerHTML=anHTML(),spec:()=>spec.innerHTML=specHTML()};
+// ================= MOJE KUPONY =================
+// Kupony są tylko w tej przeglądarce (localStorage) - nic nie jest wysyłane.
+const esc=t=>String(t==null?"":t).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let MKP=[];try{MKP=JSON.parse(localStorage.getItem("mojeKupony")||"[]")}catch(e){}
+let MKD=null,MKW=null,MKI="";        // MKD = odczytany kupon do sprawdzenia, MKW = wyniki meczów
+const mkZap=()=>{try{localStorage.setItem("mojeKupony",JSON.stringify(MKP))}catch(e){MKI="Nie udało się zapisać w tej przeglądarce."}};
+const nrm=t=>String(t).toLowerCase().replace(/ł/g,"l").replace(/ø/g,"o").normalize("NFD").replace(/[\\u0300-\\u036f]/g,"").replace(/[^a-z0-9.+ ]/g," ").replace(/\\s+/g," ").trim();
+const MKA={"manchester city":"man city","manchester united":"man united","manchester utd":"man united","nottingham forest":"nott m forest","nottingham":"nott m forest","wolverhampton":"wolves","wolverhampton wanderers":"wolves",
+"bayern monachium":"bayern munich","bayern":"bayern munich","sporting":"sp lisbon","sporting cp":"sp lisbon","sporting lizbona":"sp lisbon","sporting lisbon":"sp lisbon","sporting braga":"sp braga","sc braga":"sp braga","braga":"sp braga",
+"vitoria guimaraes":"guimaraes","benfica lizbona":"benfica","fc porto":"porto","atletico madryt":"ath madrid","atletico madrid":"ath madrid","real madryt":"real madrid","athletic bilbao":"ath bilbao","athletic club":"ath bilbao",
+"inter mediolan":"inter","inter milan":"inter","ac milan":"milan","real sociedad":"sociedad","real betis":"betis","betis sewilla":"betis","sevilla fc":"sevilla","rayo vallecano":"vallecano","espanyol":"espanol","espanyol barcelona":"espanol","celta vigo":"celta","deportivo alaves":"alaves",
+"borussia dortmund":"dortmund","borussia monchengladbach":"m gladbach","borussia m gladbach":"m gladbach","bayer leverkusen":"leverkusen","eintracht frankfurt":"ein frankfurt","eintracht":"ein frankfurt","1. fc koln":"fc koln","fc koln":"fc koln","fsv mainz":"mainz","rb lipsk":"rb leipzig","sankt pauli":"st pauli","hamburger sv":"hamburg",
+"psg":"paris sg","paris saint germain":"paris sg","paris saint germain fc":"paris sg","olympique marsylia":"marseille","olympique marseille":"marseille","olympique lyon":"lyon","olympique lyonnais":"lyon","as monaco":"monaco","stade rennes":"rennes","saint etienne":"st etienne",
+"as roma":"roma","juventus turyn":"juventus","ssc napoli":"napoli","atalanta bergamo":"atalanta","hellas verona":"verona","psv":"psv eindhoven","ajax amsterdam":"ajax","feyenoord rotterdam":"feyenoord",
+"sheffield wednesday":"sheffield weds","queens park rangers":"qpr","west bromwich albion":"west brom","west bromwich":"west brom","leeds united":"leeds","newcastle united":"newcastle","west ham united":"west ham","tottenham hotspur":"tottenham","brighton hove albion":"brighton"};
+const mkN=t=>{const a=nrm(t).replace(/\\./g," ").replace(/\\s+/g," ").trim();const b=MKA[nrm(t)]||MKA[a]||a;return b.replace(/\\b(fc|cf|sc|afc|bk|fk|sk|kv|ssc|rcd|cd|ud|club)\\b/g," ").replace(/\\s+/g," ").trim()||b};
+const mkOdl=(a,b)=>{if(a===b)return 0;if(Math.abs(a.length-b.length)>2)return 9;let p=[...Array(b.length+1).keys()];for(let i=1;i<=a.length;i++){const q=[i];for(let j=1;j<=b.length;j++)q[j]=Math.min(p[j]+1,q[j-1]+1,p[j-1]+(a[i-1]!==b[j-1]));p=q}return p[b.length]};
+const MKO=new Set(["real","city","united","sporting","athletic","saint","racing","deportivo","dinamo","dynamo","union","sp","st"]);
+function mkSim(a,b){a=mkN(a);b=mkN(b);if(!a||!b)return 0;if(a===b)return 1;const A=a.split(" "),B=b.split(" ");let n=0,moc=false;
+for(const x of A){const y=B.find(y=>x===y||(x.length>3&&y.length>3&&(x.startsWith(y)||y.startsWith(x)))||(x.length>4&&y.length>4&&mkOdl(x,y)<=1));if(y){n++;if(!MKO.has(x)&&x.length>2)moc=true}}
+return moc?n/Math.max(A.length,B.length)*.5+n/Math.min(A.length,B.length)*.45:0}
+const mkDz=d=>{const [a,b,c]=d.split("/").map(Number);return new Date(c,b-1,a).getTime()};
+function mkMecz(h,g,lista,od,doo){let best=null,bs=0;for(const m of lista){const t=mkDz(m.data||m.d);if(od!=null&&(t<od||t>doo))continue;
+const s1=mkSim(h,m.h),s2=mkSim(g,m.g);if(s1<.45||s2<.45)continue;if(s1+s2>bs+.001){bs=s1+s2;best=m}}return best}
+// ---- rozpoznawanie typu: ten sam zapis co w programie (np. ["rozne",">",9.5], ["dr","kartki","<",1.5,"H"], ["zaw","Jan K","sh",2,"H"])
+const MK_CO=[["zle",/spalon|aut(y|ow)\\b|posiadani|rzuty karne|rzut karny|parad|podan/],["celne",/celn|sot\\b/],["strzaly",/strzal(y|ow|u)?\\b|uderze/],["rozne",/rozn/],["kartki",/kart(ek|ki|ka)|zolt/],["faule",/faul/],["gole",/gol|bram/]];
+const MK_NAZ={gole:"gole",rozne:"rożne",kartki:"kartki",strzaly:"strzały",celne:"strzały celne",faule:"faule"};
+const MK_ZN={gol:"gole",as:"asysty",sh:"strzały",sot:"strzały celne",kar:"kartka",fc:"faule",fs:"faulowany",tk:"odbiory"},MK_ZI=["gol","as","sh","sot","kar","fc","fs","tk"];
+function mkTyp(tekst,h,g,gracze){const t0=nrm(tekst).replace(/,/g,".");if(!t0)return null;
+if(/polow|przerw|handicap|hcp|dokladn|pierwsz|ostatni|minut|1\\. ?pol|2\\. ?pol|kwarta|awans|parzyst|bez remisu|wygra do zera|zwrot|draw no bet|najwiecej|wiecej (rozn|kart|strzal)/.test(t0))return null;
+let op=null,lin=null,m;
+if(m=/(powyzej|ponad|over|wiecej niz|\\bpow\\.?|\\+)\\s*\\(?(\\d+(?:\\.\\d+)?)/.exec(t0)){op=">";lin=+m[2]}
+else if(m=/(ponizej|under|mniej niz|\\bpon\\.?)\\s*\\(?(\\d+(?:\\.\\d+)?)/.exec(t0)){op="<";lin=+m[2]}
+else if(m=/(?:co najmniej|minimum|min\\.?)\\s*(\\d+)\\b/.exec(t0)||/\\b(\\d+)\\s*\\+/.exec(t0)||/\\b(\\d+) lub wiecej/.exec(t0)){op=">";lin=+m[1]-.5}
+const imie=(gracze||[]).find(([n])=>{const N=nrm(n).replace(/\\./g," ").split(" "),z=N[N.length-1];return z.length>3&&new RegExp("\\\\b"+z+"\\\\b").test(t0)&&!mkN(h).split(" ").includes(z)&&!mkN(g).split(" ").includes(z)});
+if(imie){let co=/faulowan|wywalcz|na nim|sfaulowan/.test(t0)?"fs":/faul/.test(t0)?"fc":/asyst/.test(t0)?"as":/odbio|wslizg|tackle/.test(t0)?"tk":/kart|zolt/.test(t0)?"kar":/celn/.test(t0)?"sot":/strzeli|strzelec|gol|bram/.test(t0)?"gol":/strzal/.test(t0)?"sh":null;
+if(!co||op==="<")return null;const prog=lin==null?1:Math.floor(lin)+1;if(lin==null&&(co==="sh"||co==="tk"||co==="fc"||co==="fs"))return null;return["zaw",imie[0],co,prog,imie[1]]}
+const bez=n=>{const N=mkN(n).split(" ").concat(nrm(n).split(" ")).filter(x=>x.length>2&&!MKO.has(x));return N.some(x=>new RegExp("\\\\b"+x.replace(/[.+]/g,"\\\\$&")+"\\\\b").test(t0))||t0.includes(mkN(n))};
+const jh=bez(h),jg=bez(g);
+if(/obie|btts|oba zespoly|obydwie/.test(t0)&&/strzel|gol|bram|btts/.test(t0)&&op==null)return["btts",!/\\bnie\\b|\\bno\\b/.test(t0)];
+if(op){const co=(MK_CO.find(([,r])=>r.test(t0))||["gole"])[0];if(co==="zle")return null;const str=jh&&!jg?"H":jg&&!jh?"A":/gospodarz|druzyna 1|zespol 1/.test(t0)?"H":/\\bgosc|druzyna 2|zespol 2/.test(t0)?"A":null;
+return str?["dr",co,op,lin,str]:[co,op,lin]}
+const r=t0.replace(/1\\s?x\\s?2/g," ").replace(/[().]/g," ").replace(/\\s+/g," ").trim(),lub=/\\blub\\b|\\bor\\b|podwojna/.test(r);
+if(/\\b1x\\b/.test(r))return["res","WD"];if(/\\bx2\\b/.test(r))return["res","DL"];if(/\\b12\\b/.test(r))return["res","WL"];
+if(lub){if(/remis|\\bx\\b/.test(r)&&jh!==jg)return["res",jh?"WD":"DL"];if(jh&&jg)return["res","WL"];return null}
+if(/remis|\\bx\\b/.test(r)&&!jh&&!jg)return["res","D"];if(/\\b1\\b|gospodarz/.test(r)&&!jg)return["res","W"];if(/\\b2\\b|\\bgosc/.test(r)&&!jh)return["res","L"];
+if(jh!==jg&&(/wygra|zwyci|wynik|rezultat|koncow/.test(r)||mkSim(tekst,jh?h:g)>=.8))return["res",jh?"W":"L"];return null}
+const mkOpis=(sp,h,g)=>{if(!sp)return"";const L=(o,l)=>(o===">"?"powyżej ":"poniżej ")+l;
+if(sp[0]==="res")return({W:"wygra "+h,D:"remis",L:"wygra "+g,WD:h+" lub remis",DL:g+" lub remis",WL:"bez remisu"})[sp[1]];if(sp[0]==="btts")return"obie strzelą: "+(sp[1]?"tak":"nie");
+if(sp[0]==="zaw")return`${sp[1]}: ${MK_ZN[sp[2]]} ${sp[3]}+`;if(sp[0]==="dr")return`${sp[4]==="H"?h:g}: ${MK_NAZ[sp[1]]} ${L(sp[2],sp[3])}`;return`${MK_NAZ[sp[0]]} w meczu ${L(sp[1],sp[2])}`};
+// ---- wynik jednego zdarzenia: true / false / "z" (zwrot) / null (brak danych)
+const MK_K={rozne:0,strzaly:6,celne:8,faule:10};
+function mkWyn(sp,r){if(!sp||!r)return null;const [a,b]=r.w.split(":").map(Number),S=r.s||[];const st=co=>{if(co==="gole")return[a,b];if(co==="kartki")return S[2]==null?null:[S[2]+(S[4]||0),S[3]+(S[5]||0)];const i=MK_K[co];return S[i]==null||S[i+1]==null?null:[S[i],S[i+1]]};
+const por=(v,o,l)=>v===l?"z":o===">"?v>l:v<l;
+if(sp[0]==="res")return sp[1].includes(a>b?"W":a===b?"D":"L");if(sp[0]==="btts")return(a>0&&b>0)===sp[1];
+if(sp[0]==="zaw"){if(!r.z)return null;const z=r.z[sp[1]];if(!z)return"z";const v=z[MK_ZI.indexOf(sp[2])];return v==null?null:v>=sp[3]}
+if(sp[0]==="dr"){const v=st(sp[1]);return v?por(v[sp[4]==="H"?0:1],sp[2],sp[3]):null}const v=st(sp[0]);return v?por(v[0]+v[1],sp[1],sp[2]):null}
+// ---- odczyt wklejonego tekstu
+const mkL=t=>+String(t).replace(/\\s/g,"").replace(",",".");
+const MK_SM=/^(kupon|zaklad|zdarze|numer|nr |id\\b|data|godzina|status|w grze|w toku|otwart|aktywn|przyjet|wygrana|do wygrania|ewentualn|mozliwa|potencjaln|podatek|bonus|akumul|solo|ako|system|cash|udostepnij|kopiuj|szczegol|pilka nozna|superbet|sts|fortuna|betclic|betfan|lvbet|fuksiarz|zamknij|pokaz|suma|razem|live|dzis|jutro)\\b/;
+function mkCzyt(tekst){let st=null,ku=null,wy=null;
+let L=tekst.replace(/\\r/g,"").replace(/[–—−]/g,"-").replace(/[|•·]/g," ").split("\\n").map(x=>x.trim()).filter(Boolean);
+const liczba=/(\\d{1,3}(?:[ \\u00a0]\\d{3})*(?:[.,]\\d{1,2})?|\\d+(?:[.,]\\d{1,2})?)/;const wez=(i,re)=>{const n=nrm(L[i]).replace(/\\s+/g," ");if(!re.test(n))return null;const po=L[i].replace(/^[^\\d]*/,"");let m=liczba.exec(po);if(m)return mkL(m[1]);m=L[i+1]&&/^[^\\d]{0,3}\\d/.test(L[i+1])?liczba.exec(L[i+1]):null;if(m){L[i+1]="";return mkL(m[1])}return null};
+for(let i=0;i<L.length;i++){let v;if(st==null&&(v=wez(i,/\\bstawka|\\bwklad|postawion/))!=null){st=v;L[i]="";continue}
+if((v=wez(i,/kurs (laczny|calkowity|ako|kuponu|koncowy)|(laczny|calkowity|ako) kurs/))!=null){ku=v;L[i]="";continue}
+if((v=wez(i,/wygran|do wyplaty/))!=null&&!/wygrana (?!.*(pln|zl|\\d))/.test(nrm(L[i]))){wy=v;L[i]="";continue}}
+L=L.filter(Boolean);
+// data i godzina -> osobno, żeby 22.12 nie udawało kursu
+const DR=/\\b(\\d{1,2})[./](\\d{1,2})(?:[./](\\d{2,4}))?(?=[\\s,]*(?:\\d{1,2}:\\d{2}|$|r\\b|godz))|\\b(\\d{1,2})[./](\\d{1,2})[./](\\d{2,4})\\b/;
+const W=L.map(x=>{let data=null;const m=DR.exec(x);if(m){const d=+(m[1]||m[4]),mo=+(m[2]||m[5]);if(d<=31&&mo<=12&&mo>0&&(/\\d{1,2}:\\d{2}/.test(x)||m[3]||m[6]))data=[d,mo]}
+let y=data?x.replace(DR," "):x;y=y.replace(/\\b\\d{1,2}:\\d{2}\\b/g," ").replace(/\\b(dzi[sś]|jutro|wczoraj|pon|wt|[sś]r|czw|pt|sob|nd|niedz)\\b\\.?,?/gi," ").replace(/\\s+/g," ").replace(/^[\\s,.;:-]+|[\\s,;:-]+$/g,"").trim();return{x:y,data}});
+const para=y=>{const m=/^(.{2,40}?)\\s+(?:-|vs\\.?|v)\\s+(.{2,60})$/i.exec(y);if(!m||!/[a-ząćęłńóśźż]{3}/i.test(m[1])||!/[a-ząćęłńóśźż]{3}/i.test(m[2]))return null;
+if(/powy|poni|over|under|wynik|liczba|suma|tak$|nie$/i.test(m[1]))return null;return[m[1].replace(/^\\d+[.)]\\s*/,"").trim(),m[2].trim()]};
+const PO=[];for(let i=0;i<W.length;i++){let p=para(W[i].x),reszta="",dl=1;if(p){const q=/^(.*?)(?::\\s+|\\s{2,})(.+)$/.exec(p[1]);if(q){p[1]=q[1].trim();reszta=q[2]}else{const k=/^(.*?)\\s+@?\\s*(\\d{1,3}[.,]\\d{2})$/.exec(p[1]);if(k){p[1]=k[1];reszta=k[2]}}}
+else if(W[i+1]){const m=D.find(m=>mkSim(W[i].x,m.h)>=.8&&mkSim(W[i+1].x,m.g)>=.8);if(m){p=[W[i].x,W[i+1].x];dl=2}}
+if(p){PO.push({i,dl,h:p[0],g:p[1],reszta,data:W[i].data});i+=dl-1}}
+const ist=o=>o.x&&!MK_SM.test(nrm(o.x))&&!/^[\\d\\s.,:%zł-]+$/i.test(o.x);
+const przed=PO.length?W.slice(0,PO[0].i).some(ist):false,ost=PO[PO.length-1],poO=ost?W.slice(ost.i+ost.dl).some(ist)||!!ost.reszta:false;const najpierwTyp=przed&&!poO;
+const legs=[];PO.forEach((m,j)=>{const a=najpierwTyp?(j?PO[j-1].i+PO[j-1].dl:0):m.i+m.dl,b=najpierwTyp?m.i:(PO[j+1]?PO[j+1].i:W.length);
+const cz=W.slice(a,b);if(m.reszta)cz.unshift({x:m.reszta});let data=m.data;const kursy=[],op=[];
+cz.concat(najpierwTyp&&W[m.i+m.dl]&&!PO[j+1]?[]:[]).forEach(o=>{if(o.data&&!data)data=o.data;let y=o.x.replace(/(?:@|\\bkurs\\b:?)\\s*(\\d{1,3}[.,]\\d{1,3})/i,(q,k)=>{kursy.push(mkL(k));return" "});
+y=y.replace(/(^|\\s)(\\d{1,3}[.,]\\d{2})(?=\\s|$)/g,(q,s,k,poz)=>{if(/(powy|poni|over|under|ponad|ni[zż]|\\+|pow\\.|pon\\.)[^\\d]*$/i.test(y.slice(0,poz+s.length)))return q;kursy.push(mkL(k));return" "}).replace(/\\s+/g," ").replace(/[@:;,-]+\\s*$/,"").trim();
+if(y&&!MK_SM.test(nrm(y))&&!/^[\\d\\s.,:%-]+$/.test(y))op.push(y)});
+const dn=mkMecz(m.h,m.g,D);const gr=dn?mkGracze(dn):[];const h=dn?dn.h:m.h,g=dn?dn.g:m.g;
+const pojed=op.filter(o=>mkTyp(o,h,g,gr));let grupy=[op.join(" · ")];
+if(pojed.length>1){grupy=[];let buf=[];op.forEach(o=>{buf.push(o);if(mkTyp(o,h,g,gr)){grupy.push(buf.join(" · "));buf=[]}});if(buf.length&&grupy.length)grupy[grupy.length-1]+=" · "+buf.join(" · ")}
+const r=new Date();let dat=dn?dn.data:data?`${String(data[0]).padStart(2,"0")}/${String(data[1]).padStart(2,"0")}/${r.getFullYear()+(data[1]<r.getMonth()-5?1:data[1]>r.getMonth()+7?-1:0)}`:"";
+grupy.forEach((t,n)=>legs.push({h,g,d:dat,t:t||"",sp:mkTyp(t,h,g,gr),k:kursy[n]&&grupy.length<=kursy.length||n===0?kursy[n]||null:null}))});
+return{st,ku,wy,legs}}
+const mkGracze=m=>["H","A"].flatMap(s=>((m.lab&&m.lab.zaw&&m.lab.zaw[s])||[]).map(([n])=>[n,s]));
+// ---- rozliczanie i pieniądze
+const mkKurs=k=>{const kk=k.legs.map(l=>l.k);if(kk.length&&kk.every(x=>x>1)){return k.legs.reduce((s,l)=>s*(l.w==="z"?1:l.k),1)*(k.ku&&!k.legs.some(l=>l.w==="z")?k.ku/kk.reduce((a,b)=>a*b,1):1)}return k.ku||null};
+const mkStan=k=>k.r!=null?k.r:k.legs.some(l=>l.w===false)?false:k.legs.length&&k.legs.every(l=>l.w===true||l.w==="z")?(k.legs.every(l=>l.w==="z")?"z":true):null;
+function mkZwrot(k){const s=mkStan(k);if(s==null)return null;if(s===false)return 0;if(s==="z")return k.st;const b=k.st*(k.pod===false?1:.88)*(mkKurs(k)||1);return b>2280?b*.9:b}
+function mkRozl(){if(!MKW)return;const dz=864e5;let zm=0;MKP.forEach(k=>k.legs.forEach(l=>{if(l.w!=null)return;const t=l.d?mkDz(l.d):null,od=t!=null?t-dz:k.ts-1.5*dz,doo=t!=null?t+dz:k.ts+21*dz;
+const r=mkMecz(l.h,l.g,MKW,od,doo);if(!r)return;l.w2=r.w;if(!l.sp)l.sp=mkTyp(l.t,r.h,r.g,Object.keys(r.z||{}).map(n=>[n,""]));const w=mkWyn(l.sp,r);if(w!=null){l.w=w;zm++}}));if(zm)mkZap()}
+async function mkWczytWyn(){if(MKW)return;try{MKW=window.WYN||await(await fetch("wyniki.json?"+Date.now())).json();mkRozl()}catch(e){MKW=null}}
+// ---- widok
+const zlt=v=>(v>0?"+":"")+v.toLocaleString("pl",{minimumFractionDigits:0,maximumFractionDigits:2})+" zł";
+function mkLeg(l,ki,li,e){const ik=l.w===true?"&#x2705;":l.w===false?"&#x274C;":l.w==="z"?"&#x21A9;&#xFE0F;":"&#x23F3;";
+return`<div class="mkl"><span class="mki">${ik}</span><div><b>${esc(l.h)} &ndash; ${esc(l.g)}</b>${l.w2?` <span class="mkw">${esc(l.w2)}</span>`:""}<small>${esc(l.sp?mkOpis(l.sp,l.h,l.g):l.t||"bez opisu typu")}${l.k?` &middot; ${l.k.toFixed(2)}`:""}${l.d?` &middot; ${l.d.slice(0,5).replace("/",".")}`:""}</small></div>
+<span class="mkr"><button data-mkw="${ki}|${li}|1" class="${l.w===true?"on":""}" aria-label="Weszło">&#10003;</button><button data-mkw="${ki}|${li}|0" class="${l.w===false?"on":""}" aria-label="Nie weszło">&#10007;</button><button data-mkw="${ki}|${li}|z" class="${l.w==="z"?"on":""}" aria-label="Zwrot">&#8617;</button></span></div>`}
+function mkKarta(k,i){const s=mkStan(k),z=mkZwrot(k),ku=mkKurs(k);
+return`<article class="tdk mkk ${s===true?"wyg":s===false?"prz":""}"><div class="tdtop"><span>${new Date(k.ts).toLocaleDateString("pl")}</span><span>${k.legs.length} ${odm(k.legs.length,"zdarzenie","zdarzenia","zdarzeń")}</span><span class="tdczas">${s===true?"wygrany":s===false?"przegrany":s==="z"?"zwrot":"w grze"}</span></div>
+<div class="mkkw"><div><small>Stawka</small><b>${k.st.toLocaleString("pl")} zł</b></div><div><small>Kurs</small><b>${ku?ku.toFixed(2):"&ndash;"}</b></div>
+<div><small>${s==null?"Do wygrania":"Wynik"}</small><b class="${s==null?"":z-k.st>=0?"np":"nm"}">${s==null?(ku?((b=>b>2280?b*.9:b)(k.st*(k.pod===false?1:.88)*ku)).toFixed(2)+" zł":"&ndash;"):zlt(z-k.st)}</b></div></div>
+${k.legs.map((l,j)=>mkLeg(l,i,j)).join("")}<div class="mkstopka"><button data-mkdel="${i}">Usuń kupon</button></div></article>`}
+function mkEdyt(){const k=MKD;return`<div class="anbox"><h3 class="antyt" style="margin-top:0">Sprawdź i zapisz</h3>
+${k.legs.length?"":'<p class="m">Nie znalazłem meczów w tym tekście. Dodaj zdarzenie ręcznie albo wklej jeszcze raz.</p>'}
+${k.legs.map((l,i)=>`<div class="mke"><div class="mke-m"><input data-mke="${i}|h" value="${esc(l.h)}" placeholder="Gospodarz"><span>&ndash;</span><input data-mke="${i}|g" value="${esc(l.g)}" placeholder="Gość"><button data-mkx="${i}" aria-label="Usuń zdarzenie">&times;</button></div>
+<div class="mke-t"><input data-mke="${i}|t" value="${esc(l.t)}" placeholder="Typ, np. rożne powyżej 9.5"><input data-mke="${i}|k" value="${l.k||""}" inputmode="decimal" placeholder="kurs" class="kr"></div>
+<small class="${l.sp?"np":"nm"}" data-mko="${i}">${l.sp?"Rozpoznano: "+esc(mkOpis(l.sp,l.h,l.g)):"Nie rozpoznaję typu, rozliczysz go ręcznie"}</small></div>`).join("")}
+<button class="kbt sz" data-mkadd>+ Dodaj zdarzenie</button>
+<div class="mkform"><label>Stawka <input data-mkf="st" inputmode="decimal" value="${k.st||""}" placeholder="10"> zł</label><label>Kurs łączny <input data-mkf="ku" inputmode="decimal" value="${k.ku||""}" placeholder="z kursów"></label>
+<label><input type="checkbox" data-mkf="pod"${k.pod===false?"":" checked"}> podatek 12%</label></div>
+<p class="nm" id="mkBlad"></p><button class="kbt" data-mkok>Zapisz kupon</button> <button class="kbt sz" data-mkanul>Anuluj</button></div>`}
+function mkHTML(){const roz=[],gra=[];MKP.forEach((k,i)=>(mkStan(k)==null?gra:roz).push([k,i]));const po=(a,b)=>b[0].ts-a[0].ts;roz.sort(po);gra.sort(po);
+const st=roz.reduce((s,[k])=>s+k.st,0),bil=roz.reduce((s,[k])=>s+mkZwrot(k)-k.st,0),wyg=roz.filter(([k])=>mkStan(k)===true).length,wg=gra.reduce((s,[k])=>s+k.st,0);
+let c=0;const a=roz.slice().reverse().map(([k])=>c+=mkZwrot(k)-k.st);let wyk="";if(a.length>1){const b=[0,...a],lo=Math.min(...b),hi=Math.max(...b),y=v=>94-(v-lo)/((hi-lo)||1)*88;
+wyk=`<svg class="mkwyk" viewBox="0 0 600 100" preserveAspectRatio="none" role="img" aria-label="Bilans kuponów w czasie"><line x1="0" x2="600" y1="${y(0)}" y2="${y(0)}" stroke="#888" stroke-dasharray="4 4" vector-effect="non-scaling-stroke"/><polyline fill="none" stroke="${bil>=0?"#2FA86B":"#E05A47"}" stroke-width="2.5" vector-effect="non-scaling-stroke" points="${b.map((v,i)=>`${i/(b.length-1)*600},${y(v)}`).join(" ")}"/></svg>`}
+return`<div class="tdhead"><h2>Moje kupony</h2><p class="m">Wklej kupon, a strona sama go rozliczy i policzy twój prawdziwy bilans. Kupony zostają tylko w tej przeglądarce.</p></div>
+${MKP.length?`<div class="mksum"><div><small>Bilans</small><b class="${bil>=0?"np":"nm"}">${zlt(bil)}</b></div><div><small>Wygrane kupony</small><b>${wyg}/${roz.length}</b></div><div><small>Zwrot z postawionych</small><b>${st?(bil/st*100>0?"+":"")+(bil/st*100).toFixed(1)+"%":"&ndash;"}</b></div><div><small>W grze</small><b>${wg.toLocaleString("pl")} zł</b></div></div>${wyk}`:""}
+${MKD?mkEdyt():`<div class="anbox"><textarea id="mkTxt" rows="6" placeholder="Wklej tu skopiowany kupon, np.&#10;Sporting - Estoril&#10;Powyżej 2.5 goli&#10;1.55&#10;Stawka 20 zł"></textarea>
+<div class="mkbtn"><button class="kbt" data-mkczyt>Odczytaj tekst</button><label class="kbt sz">&#x1F4F7; Zrzut ekranu<input type="file" accept="image/*" id="mkPlik" hidden></label><button class="kbt sz" data-mkpusty>Wpisz ręcznie</button></div></div>`}
+<p class="m" id="mkInfo" role="status">${esc(MKI)}</p>
+${gra.length?`<h3 class="antyt">W grze (${gra.length})</h3><div class="tdlista">${gra.map(([k,i])=>mkKarta(k,i)).join("")}</div>`:""}
+${roz.length?`<h3 class="antyt">Rozliczone (${roz.length})</h3><div class="tdlista">${roz.map(([k,i])=>mkKarta(k,i)).join("")}</div>`:""}
+<div class="mkbtn"><button class="kbt sz" data-mkkopia>Kopia zapasowa</button></div><p class="m">Kopię wklejasz w to samo pole na innym urządzeniu. W pucharach z dogrywką sprawdź wynik: bukmacher zwykle liczy 90 minut.</p>`}
+const mkRys=()=>{moje.innerHTML=mkHTML()};
+function mkPrzyjmij(t){MKI="";if(/^\\s*\\{"kupony"/.test(t)){try{const n=JSON.parse(t).kupony.filter(k=>k&&k.ts&&Array.isArray(k.legs)&&k.st>0&&!MKP.some(x=>x.ts===k.ts));MKP.push(...n);mkZap();MKI=`Wczytano kuponów: ${n.length}.`;mkRozl()}catch(e){MKI="Ta kopia jest uszkodzona."}mkRys();return}
+MKD=Object.assign({pod:true},mkCzyt(t));mkRys()}
+// zrzut ekranu: tekst odczytywany na urządzeniu (Tesseract), obraz nigdzie nie jest wysyłany
+let mkWorker=null;
+async function mkObraz(plik){const inf=t=>{MKI=t;const e=document.getElementById("mkInfo");if(e)e.textContent=t};inf("Wczytuję zrzut…");try{
+const im=await createImageBitmap(plik),sk=Math.min(3,Math.max(1,1800/im.width)),c=document.createElement("canvas");c.width=im.width*sk;c.height=im.height*sk;const x=c.getContext("2d",{willReadFrequently:true});x.drawImage(im,0,0,c.width,c.height);
+const d=x.getImageData(0,0,c.width,c.height),p=d.data;let s=0;for(let i=0;i<p.length;i+=40)s+=p[i]*.3+p[i+1]*.59+p[i+2]*.11;const ciem=s/(p.length/40)<128;
+for(let i=0;i<p.length;i+=4){let v=p[i]*.3+p[i+1]*.59+p[i+2]*.11;if(ciem)v=255-v;v=Math.max(0,Math.min(255,(v-128)*1.35+128));p[i]=p[i+1]=p[i+2]=v}x.putImageData(d,0,0);
+if(!window.Tesseract){inf("Pobieram czytnik tekstu (tylko za pierwszym razem)…");await new Promise((ok,zle)=>{const q=document.createElement("script");q.src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js";q.onload=ok;q.onerror=()=>zle(new Error("sieć"));document.head.appendChild(q)})}
+if(!mkWorker)mkWorker=await Tesseract.createWorker("pol",1,{logger:m=>{if(m.status==="recognizing text")inf(`Czytam zrzut… ${Math.round(m.progress*100)}%`)}});
+const {data}=await mkWorker.recognize(c);mkPrzyjmij(data.text);inf(MKD&&MKD.legs.length?"Sprawdź, czy wszystko się zgadza: odczyt ze zrzutu bywa niedokładny.":"Nie udało się odczytać meczów ze zrzutu. Spróbuj wkleić tekst albo wpisz ręcznie.")}
+catch(e){inf("Nie udało się odczytać zrzutu. Sprawdź internet albo wklej kupon jako tekst.")}}
+function mkZPanelu(){if(!K.size)return;const legs=[...K].map(([id,k])=>{const x=ID[id];return{h:x.m.h,g:x.m.g,d:x.m.data,t:x.typ,sp:x.spec||null,k:+(+k).toFixed(2)}});
+MKD={st:+stawka.value||null,ku:null,pod:true,legs};MKI="";kpanel.classList.remove("otw");document.querySelector("[data-tab=moje]").click()}
+document.addEventListener("click",e=>{const q=s=>e.target.closest(s);let b;
+if(q("[data-mkczyt]")){const t=document.getElementById("mkTxt").value;if(t.trim())mkPrzyjmij(t);return}
+if(q("[data-mkpusty]")){MKD={st:null,ku:null,pod:true,legs:[{h:"",g:"",d:"",t:"",sp:null,k:null}]};MKI="";mkRys();return}
+if(q("[data-mkanul]")){MKD=null;MKI="";mkRys();return}
+if(q("[data-mkadd]")){MKD.legs.push({h:"",g:"",d:"",t:"",sp:null,k:null});mkRys();return}
+if(b=q("[data-mkx]")){MKD.legs.splice(+b.dataset.mkx,1);mkRys();return}
+if(q("[data-mkok]")){const zle=t=>{document.getElementById("mkBlad").textContent=t};MKD.legs=MKD.legs.filter(l=>l.h&&l.g);
+if(!MKD.legs.length)return zle("Wpisz przynajmniej jeden mecz.");if(!(MKD.st>0))return zle("Wpisz stawkę.");if(!MKD.ku&&!MKD.legs.every(l=>l.k>1))return zle("Wpisz kurs łączny albo kurs przy każdym zdarzeniu.");
+MKP.push({ts:Date.now(),st:MKD.st,ku:MKD.ku||null,pod:MKD.pod,legs:MKD.legs});MKD=null;MKI="Kupon zapisany.";mkZap();mkRozl();mkRys();return}
+if(b=q("[data-mkw]")){const [i,j,w]=b.dataset.mkw.split("|"),l=MKP[i].legs[j],n=w==="1"?true:w==="0"?false:"z";l.w=l.w===n?null:n;mkZap();mkRys();return}
+if(b=q("[data-mkdel]")){if(b.dataset.pewne){MKP.splice(+b.dataset.mkdel,1);mkZap();mkRys()}else{b.dataset.pewne=1;b.textContent="Na pewno usunąć? Kliknij jeszcze raz"}return}
+if(b=q("[data-mkkopia]")){const t=JSON.stringify({kupony:MKP});(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>b.textContent="Skopiowano do schowka",()=>prompt("Skopiuj:",t));return}
+if(q("#postaw"))mkZPanelu()});
+document.addEventListener("input",e=>{const i=e.target.closest("[data-mke]");if(i){const [n,p]=i.dataset.mke.split("|"),l=MKD.legs[n];l[p]=p==="k"?(mkL(i.value)||null):i.value;
+if(p!=="k"){const m=mkMecz(l.h,l.g,D);if(p!=="t")l.d=m?m.data:"";l.sp=mkTyp(l.t,l.h,l.g,m?mkGracze(m):[]);const o=document.querySelector(`[data-mko="${n}"]`);o.className=l.sp?"np":"nm";o.textContent=l.sp?"Rozpoznano: "+mkOpis(l.sp,l.h,l.g):"Nie rozpoznaję typu, rozliczysz go ręcznie"}return}
+const f=e.target.closest("[data-mkf]");if(f)MKD[f.dataset.mkf]=f.type==="checkbox"?f.checked:mkL(f.value)||null});
+document.addEventListener("change",e=>{if(e.target.id==="mkPlik"&&e.target.files[0])mkObraz(e.target.files[0])});
+document.addEventListener("paste",e=>{if(moje.classList.contains("panel-ukryty"))return;const f=[...(e.clipboardData?.files||[])].find(f=>f.type.startsWith("image/"));if(f){e.preventDefault();mkObraz(f)}});
+if(MKP.some(k=>mkStan(k)==null))mkWczytWyn();
+const PANELE={moje:["moje"],mecze:["lista"],zaw:["lista"],vb:["vb"],gen:["gen"],stan:["stan"],td:["td"],an:["an"],spec:["spec"]};
+const RYSUJ={moje:()=>{mkRys();mkWczytWyn().then(()=>{if(!MKD)mkRys()})},td:()=>td.innerHTML=tdHTML(),an:()=>an.innerHTML=anHTML(),spec:()=>spec.innerHTML=specHTML()};
 taby.addEventListener("click",e=>{const b=e.target.closest("[data-tab]");if(!b)return;
 taby.querySelectorAll("[data-tab]").forEach(x=>x.classList.toggle("on",x===b));
 const widoczne=new Set(PANELE[b.dataset.tab]||[]);
 for(const ids of Object.values(PANELE))ids.forEach(id=>document.getElementById(id).classList.toggle("panel-ukryty",!widoczne.has(id)));
 if(RYSUJ[b.dataset.tab])RYSUJ[b.dataset.tab]();
-{const bez=["td","an","spec"].includes(b.dataset.tab);filtrDet.style.display=dni.style.display=filtrTog.style.display=filtrBox.style.display=bez?"none":"";
+{const bez=["td","an","spec","moje"].includes(b.dataset.tab);filtrDet.style.display=dni.style.display=filtrTog.style.display=filtrBox.style.display=bez?"none":"";
 chipy.style.display=bez||b.dataset.tab==="zaw"||(TRYB==="zaw"&&b.dataset.tab!=="mecze")?"none":""}
 if(b.dataset.tab==="mecze"||b.dataset.tab==="zaw"){const nowy=b.dataset.tab;if(nowy!==TRYB){TRYB=nowy;
 chipy.style.display=katL.style.display=TRYB==="zaw"?"none":"";if(TRYB==="zaw"){RK="";kat.value="";chipy.querySelectorAll("[data-rk]").forEach(c=>c.classList.toggle("on",c.dataset.rk===""))}rys()}}
@@ -3169,7 +3398,8 @@ const segRyn=(m,S)=>TRYB==="zaw"?"":`<div class="seg">${Object.entries(RYN).filt
 function zawBarInfo(m,S,j){const g=zawGracz(m,S);if(j==null)return"Najedź albo dotknij słupka, żeby zobaczyć mecz.";const r=g[1].filter(r=>r[ZST[S.zs][1]]!=null)[j];if(!r)return"";const x=r[ZST[S.zs][1]];
 return`<b>${r[0]}</b> &middot; ${r[2]?"u siebie":"na wyjeździe"} z ${r[1]} &middot; ok. ${r[10]} min<br>${ZST[S.zs][0]}: <b>${x}</b> (${x>S.zlin?"powyżej":"poniżej"} ${S.zlin.toFixed(1)})`}
 function zawHTML(m,S){const [imie,rows0]=zawGracz(m,S),i=ZST[S.zs][1],rows=rows0.filter(r=>r[i]!=null),v=rows.map(r=>r[i]),lam=sr(v),tr=v.filter(x=>x>S.zlin).length;
-let p=.6*powyzej(S.zlin,lam)+.4*tr/v.length;p=krzywa(p,NAU.zaw);p=Math.min(.98,Math.max(.02,p));const q=1-p,k=parseFloat(String(S.kurs).replace(",",".")),kq=parseFloat(String(S.kursq).replace(",","."));
+let p=.6*powyzej(S.zlin,lam)+.4*tr/v.length;{const zn={sh:[[1,"strzały 2+"]],sot:[[0,"celny strzał 1+"]],gol:[[0,"strzeli gola"]],as:[[0,"asysta"]],kar:[[0,"kartka"]],fc:[[0,"faule 1+"],[1,"faule 2+"]],fs:[[0,"faulowany 1+"],[1,"faulowany 2+"]],tk:[[0,"odbiory 1+"],[1,"odbiory 2+"]]}[S.zs]||[];
+for(const [d,n] of zn){const L=d+.5;if(S.zlin<L)continue;const b=.6*powyzej(L,lam)+.4*v.filter(x=>x>L).length/v.length;p=S.zlin===L?Math.min(p,krzywa(b,NAU["zaw: "+n])):Math.min(p,p*krzywa(b,NAU["zaw: "+n])/(b||1))}}p=Math.min(.98,Math.max(.02,p));const q=1-p,k=parseFloat(String(S.kurs).replace(",",".")),kq=parseFloat(String(S.kursq).replace(",","."));
 const ev=k>1?p*k-1:null,evq=kq>1?q*kq-1:null;
 const vb=e=>e==null?"":`<span class="${e>0?"valb":"m"}">${e>0?`VALUE +${(e*100).toFixed(0)}%`:`bez value (${(e*100).toFixed(0)}%)`}</span>`;
 const opcje=["H","A"].map(st=>(m.lab.zaw[st]||[]).length?`<optgroup label="${st==="H"?m.h:m.g}">${m.lab.zaw[st].map((g,j)=>`<option value="${st}|${j}"${S.zp[0]===st&&S.zp[1]===j?" selected":""}>${g[0]}</option>`).join("")}</optgroup>`:"").join("");
@@ -3919,10 +4149,12 @@ def uruchom(a, otworz=True):
             if wyslij_powiadomienia(cache, raport_powiadomienie(mecze_html, historia, url)):
                 cache.set("push|wyslano", dzis_p)
     cache.zapisz()
+    if a.html:
+        try:
+            zapisz_wyniki(historia, surowe, cache, os.path.join(os.path.dirname(a.html) or ".", "wyniki.json"))
+        except Exception as e:
+            print(f"Wyniki do kuponów: błąd ({e})")
     historia = zapisz_historie(historia, a.historia)
-    for m in mecze_html:
-        for x in m["typy"]:
-            x.pop("spec", None)
     if a.html:
         zapisz_rozliczenie(historia, os.path.join(os.path.dirname(a.html) or ".", "rozliczenie.html"))
         try:   # kopia bazy na stronie (zapas, gdyby pamięć GitHuba się wyczyściła)

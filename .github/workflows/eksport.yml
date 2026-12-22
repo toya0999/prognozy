@@ -30,7 +30,7 @@ jobs:
           python prognozy_pilka.py --dni 3 --max-proc 85 --nie-otwieraj --kursy-co 48 --backtest 200 --html strona/index.html
       - name: Zapisz na gałęzi eksport-html
         run: |
-          mkdir /tmp/out && cp strona/index.html strona/rozliczenie.html /tmp/out/ 2>/dev/null || true
+          mkdir /tmp/out && cp strona/index.html strona/rozliczenie.html strona/wyniki.json /tmp/out/ 2>/dev/null || true
           git config user.name "github-actions" && git config user.email "actions@github.com"
           git checkout --orphan eksport-html && git rm -rfq . && cp /tmp/out/* . && git add -A
           git commit -qm "Eksport HTML $(date '+%d.%m.%Y %H:%M')" && git push -f origin eksport-html
