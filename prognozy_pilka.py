@@ -2333,7 +2333,8 @@ body{margin:0;font:15px/1.5 Barlow,system-ui,sans-serif;background:var(--bg);col
 .m{color:var(--mut);font-size:12px}table{width:100%;border-collapse:collapse}td,th{padding:6px 8px;border-bottom:1px solid var(--lin);text-align:left;white-space:nowrap}
 th{font-size:11px;color:var(--mut);text-transform:uppercase}a{color:#4a7bd0}
 .chipy{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.chip{padding:6px 14px;border-radius:999px;border:1px solid var(--lin);background:var(--card);color:var(--txt);font-weight:600;cursor:pointer}
-.chip.on{background:var(--amber);color:var(--amber-t);border-color:var(--amber)}.plus{color:#00b050;font-weight:700}.k[id]>h3{cursor:pointer;user-select:none}.k[id]>h3::after{content:"▾";float:right;color:var(--mut)}.k.zwk>h3::after{content:"▸"}.k.zwk>:not(h3){display:none!important}.k:empty{display:none}#dni{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px}#dni .chip{flex:0 0 auto}.minus{color:#e0533d;font-weight:700}
+.chip.on{background:var(--amber);color:var(--amber-t);border-color:var(--amber)}.plus{color:#00b050;font-weight:700}@media(prefers-reduced-motion:no-preference){@keyframes we{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}@keyframes ods{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
+.k{animation:we .5s cubic-bezier(.2,.8,.2,1) both}.k:nth-of-type(n+4){animation-delay:.1s}.k svg{animation:ods 1.3s cubic-bezier(.3,.7,.2,1) both}.k tr:nth-child(-n+12){animation:we .4s cubic-bezier(.2,.8,.2,1) both}.k tr:nth-child(2){animation-delay:0.06s}.k tr:nth-child(3){animation-delay:0.09s}.k tr:nth-child(4){animation-delay:0.12s}.k tr:nth-child(5){animation-delay:0.15s}.k tr:nth-child(6){animation-delay:0.18s}.k tr:nth-child(7){animation-delay:0.21s}.k tr:nth-child(8){animation-delay:0.24s}.k tr:nth-child(9){animation-delay:0.27s}.k tr:nth-child(10){animation-delay:0.30s}.k tr:nth-child(11){animation-delay:0.33s}.k tr:nth-child(12){animation-delay:0.36s}}.chip{transition:background-color .18s,transform .12s}.chip:active{transform:scale(.96)}.k[id]>h3{cursor:pointer;user-select:none}.k[id]>h3::after{content:"▾";float:right;color:var(--mut)}.k.zwk>h3::after{content:"▸"}.k.zwk>:not(h3){display:none!important}.k:empty{display:none}#dni{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px}#dni .chip{flex:0 0 auto}.minus{color:#e0533d;font-weight:700}
 </style></head><body><main>
 <p><a href="index.html">&larr; Wróć do prognoz</a></p>
 <h1 style="font-size:20px">Rozliczenie typów (stawka 100 zł na zdarzenie)</h1>
@@ -2793,16 +2794,12 @@ radial-gradient(800px 200px at 92% -90px,rgba(127,179,232,.14),transparent 70%),
 @keyframes blask{0%{box-shadow:0 0 0 0 rgba(47,168,107,.55)}100%{box-shadow:0 0 0 12px rgba(47,168,107,0)}}
 header .bar1,header .taby,header .kpi{animation:zjazd .5s cubic-bezier(.2,.8,.2,1) both}
 header .taby{animation-delay:.06s}header .kpi{animation-delay:.12s}
-body.intro .mecz{animation:wejscie .55s cubic-bezier(.2,.8,.2,1) both}
-body.intro .mecz:nth-of-type(2){animation-delay:.06s}body.intro .mecz:nth-of-type(3){animation-delay:.12s}
-body.intro .mecz:nth-of-type(4){animation-delay:.18s}body.intro .mecz:nth-of-type(5){animation-delay:.24s}
-body.intro .mecz:nth-of-type(n+6){animation-delay:.3s}
 .wdlbar i,.xgbar i,.bar i,.tdpill i,.ank-pas i,.spr-b i,.top3 .ser-k i{transform-origin:left center;animation:rosnij .8s cubic-bezier(.2,.8,.2,1) both}
 .wdlbar i.wx{animation-delay:.08s}.wdlbar i.w2{animation-delay:.16s}
 .ank-sl i{transform-origin:bottom;animation:rosnijY .7s cubic-bezier(.2,.8,.2,1) both}
 .ank-sl:nth-child(odd) i{animation-delay:.05s}
 .ankolo{animation:kolo 1.1s cubic-bezier(.2,.8,.2,1) both}
-.nowe:not(.panel-ukryty){animation:wejscie .35s ease both}
+.nowe:not(.panel-ukryty){animation:zanik .25s ease both}@keyframes zanik{from{opacity:0}to{opacity:1}}
 .tdk{animation:wejscie .5s cubic-bezier(.2,.8,.2,1) both}
 .tdk:nth-child(2){animation-delay:.07s}.tdk:nth-child(3){animation-delay:.14s}.tdk:nth-child(4){animation-delay:.21s}.tdk:nth-child(5){animation-delay:.28s}
 .tdp.hi{animation:pojaw .45s .25s cubic-bezier(.3,1.5,.5,1) both,blask 1.2s .7s ease-out}
@@ -2814,7 +2811,14 @@ body.intro .mecz:nth-of-type(n+6){animation-delay:.3s}
 .mecz:not(.zw) .wrap,.mecz:not(.zw) .info{animation:zjazd .3s ease both}
 .lab:not(.panel-ukryty){animation:zjazd .3s ease both}
 #kbtn.puls{animation:puls .5s ease}
-.tdhead h2,.antyt{animation:zjazd .4s ease both}}
+.tdhead,.antyt{animation:wejscie .4s cubic-bezier(.2,.8,.2,1) both}
+@keyframes spada{0%{opacity:0;transform:translateY(-22px) rotate(-14deg)}60%{opacity:1;transform:translateY(3px) rotate(4deg)}100%{opacity:1;transform:none}}
+@keyframes odslon{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
+@keyframes przewin{from{opacity:0;transform:translateY(-9px)}to{opacity:1;transform:none}}
+.ser-k i,.top3 .ser-k i{animation-name:spada;animation-duration:.45s}
+.mkwyk{animation:odslon 1.2s cubic-bezier(.3,.7,.2,1) both}.linia span{animation:przewin .22s ease both}
+.czeka{opacity:0}#minv,#minfv{display:inline-block}.gw{transition:color .2s}
+}
 .top3{background:var(--card);border:1px solid var(--lin);border-top:3px solid var(--amber);border-radius:14px;padding:12px 16px;margin:0 0 14px}
 .top3-h{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px}.top3-h h3{margin:0;font:700 20px var(--cond)}
 .top3-pr{display:inline-block;font:700 13px var(--cond);background:var(--amber);color:#0E1A2B;border-radius:6px;padding:1px 6px;margin-right:6px;vertical-align:2px}
@@ -3389,7 +3393,9 @@ ${MKD?mkEdyt():`<div class="anbox"><textarea id="mkTxt" rows="6" placeholder="Wk
 ${gra.length?`<h3 class="antyt">W grze (${gra.length})</h3><div class="tdlista">${gra.map(([k,i])=>mkKarta(k,i)).join("")}</div>`:""}
 ${roz.length?`<h3 class="antyt">Rozliczone (${roz.length})</h3><div class="tdlista">${roz.map(([k,i])=>mkKarta(k,i)).join("")}</div>`:""}
 <div class="mkbtn"><button class="kbt sz" data-mkkopia>Kopia zapasowa</button></div><p class="m">Kopię wklejasz w to samo pole na innym urządzeniu. W pucharach z dogrywką sprawdź wynik: bukmacher zwykle liczy 90 minut.</p>`}
-const mkRys=()=>{moje.innerHTML=mkHTML()};
+// rysuje tylko, gdy coś się zmieniło (inaczej animacja startowałaby od nowa, a wpisywany tekst by znikał)
+let mkOst=null;const mkRys=(cicho)=>{const h=mkHTML();if(h===mkOst)return;const tx=document.getElementById("mkTxt"),v=tx?tx.value:"";mkOst=h;moje.toggleAttribute("data-cicho",!!cicho);moje.innerHTML=h;
+if(cicho&&v&&document.getElementById("mkTxt"))document.getElementById("mkTxt").value=v};
 function mkPrzyjmij(t){MKI="";if(/^\\s*\\{"kupony"/.test(t)){try{const n=JSON.parse(t).kupony.filter(k=>k&&k.ts&&Array.isArray(k.legs)&&k.st>0&&!MKP.some(x=>x.ts===k.ts));MKP.push(...n);mkZap();MKI=`Wczytano kuponów: ${n.length}.`;mkRozl()}catch(e){MKI="Ta kopia jest uszkodzona."}mkRys();return}
 MKD=Object.assign({pod:true},mkCzyt(t));mkRys()}
 // zrzut ekranu: tekst odczytywany na urządzeniu (Tesseract), obraz nigdzie nie jest wysyłany
@@ -3424,7 +3430,7 @@ document.addEventListener("change",e=>{if(e.target.id==="mkPlik"&&e.target.files
 document.addEventListener("paste",e=>{if(moje.classList.contains("panel-ukryty"))return;const f=[...(e.clipboardData?.files||[])].find(f=>f.type.startsWith("image/"));if(f){e.preventDefault();mkObraz(f)}});
 if(MKP.some(k=>mkStan(k)==null))mkWczytWyn();
 const PANELE={moje:["moje"],mecze:["lista"],zaw:["lista"],vb:["vb"],gen:["gen"],stan:["stan"],td:["td"],an:["an"],spec:["spec"]};
-const RYSUJ={moje:()=>{mkRys();mkWczytWyn().then(()=>{if(!MKD)mkRys()})},td:()=>td.innerHTML=tdHTML(),an:()=>an.innerHTML=anHTML(),spec:()=>spec.innerHTML=specHTML()};
+const RYSUJ={moje:()=>{mkRys();mkWczytWyn().then(()=>{if(!MKD)mkRys(true)})},td:()=>td.innerHTML=tdHTML(),an:()=>an.innerHTML=anHTML(),spec:()=>spec.innerHTML=specHTML()};
 taby.addEventListener("click",e=>{const b=e.target.closest("[data-tab]");if(!b)return;
 taby.querySelectorAll("[data-tab]").forEach(x=>x.classList.toggle("on",x===b));
 const widoczne=new Set(PANELE[b.dataset.tab]||[]);
@@ -3436,6 +3442,94 @@ if(b.dataset.tab==="mecze"||b.dataset.tab==="zaw"){const nowy=b.dataset.tab;if(n
 chipy.style.display=katL.style.display=TRYB==="zaw"?"none":"";if(TRYB==="zaw"){RK="";kat.value="";chipy.querySelectorAll("[data-rk]").forEach(c=>c.classList.toggle("on",c.dataset.rk===""))}rys()}}
 if(b.dataset.tab==="vb")vb.open=true;if(b.dataset.tab==="gen")gen.open=true;scrollTo({top:0})});
 ["vb","gen"].forEach(id=>document.getElementById(id).classList.add("panel-ukryty"));
+// ================= RUCH =================
+// Sam ruch, bez zmiany wyglądu. Wyłączony, gdy telefon ma włączone "Ogranicz ruch".
+(()=>{if(matchMedia("(prefers-reduced-motion: reduce)").matches||!Element.prototype.animate||!window.IntersectionObserver)return;
+const SPR="cubic-bezier(.2,.8,.2,1)",ODB="cubic-bezier(.3,1.5,.5,1)";
+const BLOK=".mecz,.tdk,.ank,.spbox,.top3,.anbox,.mksum,.gk";
+// na telefonie wszystko wolniej - na małym ekranie ten sam ruch wydaje się dużo szybszy
+const TEL=matchMedia("(pointer:coarse)").matches||innerWidth<=640,TP=TEL?1.8:1.15;
+Element.prototype.rusz=function(k,o){return this.animate(k,{...o,duration:o.duration*TP,delay:(o.delay||0)*TP})};
+const WID=new Set();let tabT=performance.now();
+const widac=e=>e.getClientRects().length>0;
+// liczby nabijają się od zera; na końcu zawsze wraca dokładnie ten sam tekst
+function licz(el){[...el.querySelectorAll(".p,.tdp>b,.wdlt b,.mksum b,.top3 .ser-w b")].filter(b=>!b.children.length&&widac(b)).slice(0,14).forEach((b,i)=>{
+const tx=b.textContent,m=/^([+-]?)(\\d+)([.,]\\d+)?(%| zł|\\/\\d+)$/.exec(tx);if(!m)return;const cel=+(m[2]+(m[3]||"").replace(",",".")),mj=m[3]?m[3].length-1:0,t0=performance.now()+i*35*TP;
+b.style.minWidth=b.offsetWidth+"px";
+const k=n=>{const q=Math.max(0,Math.min(1,(n-t0)/(750*TP))),e=1-Math.pow(1-q,3);if(q>=1||!b.isConnected){b.textContent=tx;return}
+let t=(cel*e).toFixed(mj);if(m[3]&&m[3][0]===",")t=t.replace(".",",");b.textContent=m[1]+t+m[4];requestAnimationFrame(k)};requestAnimationFrame(k)})}
+// treść wchodzi element po elemencie
+const wiersze=(el,sel,op=90)=>[...el.querySelectorAll(sel)].filter(widac).slice(0,14).forEach((x,i)=>
+x.rusz([{opacity:0,transform:"translateY(12px)"},{opacity:1,transform:"none"}],{duration:420,delay:op+i*38,easing:SPR,fill:"backwards"}));
+// kafelki otwierają się jak klapki
+const klapki=(L,op=0)=>L.filter(widac).slice(0,16).forEach((x,i)=>
+x.rusz([{opacity:0,transform:"perspective(500px) rotateX(-88deg) translateY(-6px)"},{opacity:1,offset:.45},{transform:"perspective(500px) rotateX(10deg)",offset:.75},{opacity:1,transform:"none"}],{duration:560,delay:op+i*65,easing:SPR,fill:"backwards"}));
+// skad: 1 = karta wjeżdża od dołu, -1 = od góry (przewijanie w górę); znow = karta była już pokazana
+function wejdz(el,i,skad,znow){const T=performance.now();if(T-(el._t||-1e9)<250)return;el._t=T;const d=Math.min(i,6)*70;
+el.getAnimations({subtree:true}).forEach(a=>{if(a instanceof CSSAnimation){a.currentTime=0;a.updatePlaybackRate(1/TP);a.play()}});
+if(!el.matches(".tdk")||skad)el.rusz([{opacity:0,transform:`translateY(${(skad||1)*(TEL?56:30)}px) scale(${TEL?.93:.97})`},{opacity:1,transform:"none"}],{duration:560,delay:d,easing:SPR,fill:"backwards"});
+if(znow)return;wiersze(el,".wrap tr:not(:first-child),.kont p,.mkl,.top3-w,.serw,.gk li",d+110);klapki([...el.querySelectorAll(".mkkw>div,.tdpill")].concat(el.matches(".mksum")?[...el.children]:[]),d+120);licz(el)}
+const kl_=el=>el.dataset.mk?TRYB+el.dataset.mk:null;
+// karta poza ekranem czeka ukryta i wjeżdża, gdy przewiniesz do niej (w dół i w górę)
+const odkryj=(el,i,skad)=>{if(!el.classList.contains("czeka"))return;el.classList.remove("czeka");const k=kl_(el),znow=k?WID.has(k):!!el._byl;if(k)WID.add(k);el._byl=1;wejdz(el,i,skad,znow)};
+const WYJ=new IntersectionObserver(es=>es.forEach(z=>{if(!z.isIntersecting&&widac(z.target))z.target.classList.add("czeka")}));
+const OKO=new IntersectionObserver(es=>{let i=0;es.forEach(z=>{if(z.isIntersecting)odkryj(z.target,i++,z.boundingClientRect.top<0?-1:1)})},{rootMargin:"0px 0px -7% 0px"});
+addEventListener("scroll",()=>{if(innerHeight+scrollY>=document.documentElement.scrollHeight-60)document.querySelectorAll(".czeka").forEach(x=>{const r=x.getBoundingClientRect();if(r.width&&r.top<innerHeight&&r.bottom>0)odkryj(x,0,1)})},{passive:true});
+const cisza=el=>el.getAnimations({subtree:true}).forEach(a=>{try{a.finish()}catch(e){}});
+const patrz=el=>{WYJ.unobserve(el);OKO.unobserve(el);WYJ.observe(el);OKO.observe(el)};
+function obejrzyj(el){if(el.closest("#moje")&&performance.now()-tabT>900){cisza(el);return}const k=kl_(el);if(k&&WID.has(k)){cisza(el);patrz(el);return}pokaz(el)}
+// widoczne od razu ruszają jeszcze przed narysowaniem klatki, reszta dopiero po przewinięciu
+let kol=0,kolT=0;function pokaz(el){const r=el.getBoundingClientRect();if(r.width&&r.top<innerHeight&&r.bottom>0){const n=performance.now();if(n-kolT>60)kol=0;kolT=n;el.classList.remove("czeka");const k=kl_(el);if(k)WID.add(k);el._byl=1;wejdz(el,kol++,0)}patrz(el)}
+new MutationObserver(ms=>{const S=new Set();ms.forEach(m=>m.addedNodes.forEach(n=>{if(n.nodeType!==1)return;if(n.matches(BLOK))S.add(n);n.querySelectorAll(BLOK).forEach(x=>S.add(x))}));if(moje.hasAttribute("data-cicho")){moje.removeAttribute("data-cicho");cisza(moje);S.forEach(x=>{if(moje.contains(x))S.delete(x)})}S.forEach(obejrzyj)}).observe(document.querySelector("main"),{childList:true,subtree:true});
+document.querySelectorAll(BLOK).forEach(obejrzyj);
+klapki([...kpi.children],150);
+document.querySelectorAll("#chipy .chip,#dni .chip,#taby .tab").forEach((c,i)=>{if(i<26)c.rusz([{opacity:0,filter:"blur(6px)",transform:"scale(.85)"},{opacity:1,filter:"blur(0)",transform:"none"}],{duration:380,delay:200+i*28,easing:SPR,fill:"backwards"})});
+// ---- cząsteczki
+let PL=null,CZ=[];
+function plotno(){if(PL)return PL;PL=document.createElement("canvas");PL.setAttribute("aria-hidden","true");PL.style.cssText="position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:60";document.body.appendChild(PL);
+PL.width=innerWidth;PL.height=innerHeight;const g=PL.getContext("2d");let p=performance.now();
+const krok=n=>{const dt=Math.min(40,n-p)/16.7;p=n;g.clearRect(0,0,PL.width,PL.height);CZ=CZ.filter(c=>n-c.t<c.z);
+for(const c of CZ){const w=n-c.t;if(w>0){c.x+=c.vx*dt;c.y+=c.vy*dt;c.vy+=c.g*dt;c.vx*=.985}g.globalAlpha=w<0?1:Math.max(0,1-w/c.z);g.fillStyle=c.k;g.fillRect(c.x,c.y,c.r,c.r)}
+if(CZ.length)requestAnimationFrame(krok);else{PL.remove();PL=null}};requestAnimationFrame(krok);return PL}
+// element zamienia się w pył: rysujemy jego tekst i rozbijamy na punkty
+function pyl(el){const R=el.getBoundingClientRect(),o=el.closest("#kpanel"),O=o?o.getBoundingClientRect():{top:0,bottom:innerHeight};if(!R.width||R.width*R.height>6e5)return;
+const c=document.createElement("canvas");c.width=Math.ceil(R.width);c.height=Math.ceil(R.height);const g=c.getContext("2d",{willReadFrequently:true});g.textBaseline="middle";
+const w=document.createTreeWalker(el,NodeFilter.SHOW_TEXT),r=document.createRange();let n;while(n=w.nextNode()){const s=getComputedStyle(n.parentElement);g.font=`${s.fontWeight} ${s.fontSize} ${s.fontFamily}`;g.fillStyle=s.color;
+for(const m of n.data.matchAll(/\\S+/g)){r.setStart(n,m.index);r.setEnd(n,m.index+m[0].length);const b=r.getClientRects()[0];if(b)g.fillText(m[0],b.left-R.left,b.top-R.top+b.height/2)}}
+const d=g.getImageData(0,0,c.width,c.height).data,t=performance.now();let P=[];
+for(let y=0;y<c.height;y+=2){const Y=R.top+y;if(Y<O.top||Y>O.bottom)continue;for(let x=0;x<c.width;x+=2){const i=(y*c.width+x)*4;if(d[i+3]>90)P.push([x,Y,`rgb(${d[i]},${d[i+1]},${d[i+2]})`])}}
+const co=Math.max(1,P.length/2600);for(let i=0;i<P.length;i+=co){const [x,Y,k]=P[Math.floor(i)];CZ.push({x:R.left+x,y:Y,k,r:1.7,t:t+x/c.width*260*TP+Math.random()*90,z:(520+Math.random()*420)*TP,vx:.3+Math.random()*1.5,vy:-.9+Math.random()*1.1,g:-.012})}
+if(CZ.length)plotno()}
+function iskry(b,k,ile=16,sila=2.6){const R=b.getBoundingClientRect(),t=performance.now();for(let i=0;i<ile;i++){const a=i/ile*6.283+Math.random()*.4,v=sila*(.6+Math.random()*.7);
+CZ.push({x:R.left+R.width/2,y:R.top+R.height/2,k,r:3,t,z:(480+Math.random()*260)*TP,vx:Math.cos(a)*v,vy:Math.sin(a)*v,g:.07})}plotno()}
+const hop=(b,s=1.35)=>b&&b.rusz([{transform:"scale(.6)"},{transform:`scale(${s})`,offset:.45},{transform:"scale(1)"}],{duration:420,easing:ODB});
+// po usunięciu reszta listy płynnie się dosuwa
+function zsun(sel,idx,stare){requestAnimationFrame(()=>document.querySelectorAll(sel).forEach((x,i)=>{const s=stare[i>=idx?i+1:i];if(s==null)return;const dy=s-x.getBoundingClientRect().top;
+if(Math.abs(dy)>1)x.rusz([{transform:`translateY(${dy}px)`},{transform:"none"}],{duration:460,delay:i>=idx?140:0,easing:SPR,fill:"backwards"})}))}
+const usun=(el,sel)=>{const L=[...document.querySelectorAll(sel)],i=L.indexOf(el);if(i<0)return;const s=L.map(x=>x.getBoundingClientRect().top);pyl(el);zsun(sel,i,s)};
+const zielony=()=>getComputedStyle(document.documentElement).getPropertyValue("--win").trim()||"#2FA86B",zolty=()=>getComputedStyle(document.documentElement).getPropertyValue("--amber").trim()||"#F2B33D";
+// nasłuch przed właściwą obsługą kliknięć: tu element jeszcze istnieje
+document.addEventListener("click",e=>{const q=s=>e.target.closest&&e.target.closest(s);let b;
+if(b=q("[data-us]"))return usun(b.closest(".kp"),"#kpoz .kp");
+if((b=q("[data-mkdel]"))&&b.dataset.pewne)return usun(b.closest(".tdk"),"#moje .mkk");
+if(b=q("[data-mkx]"))return usun(b.closest(".mke"),"#moje .mke");
+if(q("#czysc")){document.querySelectorAll("#kpoz .kp").forEach(pyl);return}
+if(b=q(".dod[data-id]")){const id=b.dataset.id,nowy=!K.has(id),A=b.getBoundingClientRect();requestAnimationFrame(()=>{hop(document.querySelector(`.dod[data-id="${id}"]`));if(!nowy)return;
+const B=kbtn.getBoundingClientRect();if(!B.width)return;const f=document.createElement("span");f.textContent="🎫";f.setAttribute("aria-hidden","true");f.style.cssText=`position:fixed;left:${A.left+A.width/2-11}px;top:${A.top+A.height/2-13}px;font-size:22px;line-height:26px;z-index:61;pointer-events:none`;document.body.appendChild(f);
+const dx=B.left+B.width/2-A.left-A.width/2,dy=B.top+B.height/2-A.top-A.height/2;
+f.rusz([{transform:"scale(.5)"},{transform:`translate(${dx*.35}px,${Math.min(dy*.35,0)-70}px) scale(1.25) rotate(-12deg)`,offset:.4},{transform:`translate(${dx}px,${dy}px) scale(.45) rotate(10deg)`,opacity:.7}],{duration:620,easing:"cubic-bezier(.45,.05,.55,.95)"}).onfinish=()=>{f.remove();iskry(kbtn,zolty(),10,2)}});return}
+if(b=q("[data-ul]")){const k=b.dataset.ul,wl=!UL.has(k);requestAnimationFrame(()=>{const n=[...document.querySelectorAll("[data-ul]")].find(x=>x.dataset.ul===k&&widac(x));if(n){hop(n,1.6);if(wl)iskry(n,zolty())}});return}
+if(b=q("[data-mkw]")){const k=b.dataset.mkw,ki=+k.split("|")[0],byl=MKP[ki]&&mkStan(MKP[ki]);requestAnimationFrame(()=>{const n=document.querySelector(`[data-mkw="${k}"]`);if(!n||!n.classList.contains("on"))return;hop(n);if(k.endsWith("|1"))iskry(n,zielony(),12);
+if(byl!==true&&mkStan(MKP[ki])===true)iskry(n,zolty(),60,5)});return}
+if(q("[data-tabopen]"))return void setTimeout(()=>[...document.querySelectorAll(".lab:not(.panel-ukryty) .tz tbody tr")].filter(widac).slice(0,16).forEach((t,y)=>[...t.children].slice(0,12).forEach((c,x)=>
+c.rusz([{opacity:0,transform:`translateY(-${10+(x*7+y*5)%18}px) rotate(${(x+y)%2?8:-8}deg)`},{opacity:1,transform:"none"}],{duration:420,delay:y*30+(x*53+y*31)%160,easing:ODB,fill:"backwards"}))),0);
+if(q(".mecz .top"))return void requestAnimationFrame(()=>{const m=e.target.closest(".mecz");if(m&&!m.classList.contains("zw")){wiersze(m,".wrap tr:not(:first-child),.kont p",40);licz(m)}});
+if(q("#kbtn"))requestAnimationFrame(()=>{if(kpanel.classList.contains("otw")){kpanel.rusz([{opacity:0,transform:"translateY(26px) scale(.96)"},{opacity:1,transform:"none"}],{duration:380,easing:SPR});wiersze(kpanel,".kp",60)}});
+if(q("#taby [data-tab]")){tabT=performance.now();WID.clear();requestAnimationFrame(()=>document.querySelectorAll(BLOK).forEach(x=>{x.classList.remove("czeka");x._byl=0;if(widac(x))pokaz(x)}))}
+},true);
+document.addEventListener("input",e=>{const b={min:"minv",minf:"minfv"}[e.target.id];if(b)document.getElementById(b).rusz([{transform:"translateY(-5px) scale(1.3)"},{transform:"none"}],{duration:220,easing:SPR})});
+})();
+
 // liczby na górze
 (()=>{const dz=new Date(),d=`${String(dz.getDate()).padStart(2,"0")}/${String(dz.getMonth()+1).padStart(2,"0")}/${dz.getFullYear()}`;
 const dzis=D.filter(m=>m.data===d).length,pewne=D.reduce((s,m)=>s+m.typy.filter(x=>x.p>=80&&x.kat!=="zaw").length,0),
