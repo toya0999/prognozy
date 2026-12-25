@@ -2592,7 +2592,7 @@ th{font-size:11px;text-transform:uppercase;color:var(--mut);font-weight:600}
 .skrot{display:none;margin-top:6px;font-size:13px}.mecz.zw .skrot{display:block}.mecz.zw .wrap,.mecz.zw .info{display:none}
 .zwbar{display:flex;gap:6px;margin:0 0 10px}.fsum{cursor:pointer;font-weight:600;font-size:13px;color:var(--mut);margin-bottom:6px;list-style:none}
 .fsum::-webkit-details-marker{display:none}
-.zbz>:not(.zbh){display:none!important}
+header.schowany{transform:translateY(-102%)}.zbz>:not(.zbh){display:none!important}
 .zbb{display:inline-flex;align-items:center;gap:10px;background:none;border:0;padding:4px 0;margin:0;color:var(--txt);font:inherit;font-family:var(--cond);font-weight:700;cursor:pointer;text-align:left}
 .zbb i{font-style:normal;font-size:14px;color:var(--mut);transition:transform .2s;padding:0 4px}.zbb[aria-expanded="false"] i{transform:rotate(-90deg)}
 .zbh>.zbb{font-size:18px}.tdtop .zbb{padding:4px 2px}.top3.zbz .seg{display:none!important}.top3.zbz{padding-bottom:8px}
@@ -2817,7 +2817,7 @@ header .taby{animation-delay:.06s}header .kpi{animation-delay:.12s}
 @keyframes przewin{from{opacity:0;transform:translateY(-9px)}to{opacity:1;transform:none}}
 .ser-k i,.top3 .ser-k i{animation-name:spada;animation-duration:.45s}
 .mkwyk{animation:odslon 1.2s cubic-bezier(.3,.7,.2,1) both}.linia span{animation:przewin .22s ease both}
-.czeka{opacity:0}#minv,#minfv{display:inline-block}.gw{transition:color .2s}
+.czeka{opacity:0}header{transition:transform .32s cubic-bezier(.2,.8,.2,1)}#minv,#minfv{display:inline-block}.gw{transition:color .2s}
 }
 .top3{background:var(--card);border:1px solid var(--lin);border-top:3px solid var(--amber);border-radius:14px;padding:12px 16px;margin:0 0 14px}
 .top3-h{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px}.top3-h h3{margin:0;font:700 20px var(--cond)}
@@ -3442,6 +3442,12 @@ if(b.dataset.tab==="mecze"||b.dataset.tab==="zaw"){const nowy=b.dataset.tab;if(n
 chipy.style.display=katL.style.display=TRYB==="zaw"?"none":"";if(TRYB==="zaw"){RK="";kat.value="";chipy.querySelectorAll("[data-rk]").forEach(c=>c.classList.toggle("on",c.dataset.rk===""))}rys()}}
 if(b.dataset.tab==="vb")vb.open=true;if(b.dataset.tab==="gen")gen.open=true;scrollTo({top:0})});
 ["vb","gen"].forEach(id=>document.getElementById(id).classList.add("panel-ukryty"));
+// pasek na górze: przewijasz w dół - chowa się, w górę - wraca (na telefonie i tak odjeżdża ze stroną)
+(()=>{const H=document.querySelector("header");let py=scrollY,suma=0;
+addEventListener("scroll",()=>{const y=Math.max(0,scrollY),d=y-py;py=y;if(!d)return;suma=Math.sign(d)===Math.sign(suma)?suma+d:d;
+if(y<=H.offsetHeight){if(d<0||y<60)H.classList.remove("schowany");return}
+if(suma>12&&!(document.activeElement&&document.activeElement.matches("input,select")&&H.contains(document.activeElement)))H.classList.add("schowany");else if(suma<-12)H.classList.remove("schowany")},{passive:true});
+H.addEventListener("focusin",()=>H.classList.remove("schowany"))})();
 // ================= RUCH =================
 // Sam ruch, bez zmiany wyglądu. Wyłączony, gdy telefon ma włączone "Ogranicz ruch".
 (()=>{if(matchMedia("(prefers-reduced-motion: reduce)").matches||!Element.prototype.animate||!window.IntersectionObserver)return;
